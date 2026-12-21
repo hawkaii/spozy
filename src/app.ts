@@ -13,6 +13,7 @@ import { progress } from "@zaly/tui/widgets/progress"
 import { input } from "@zaly/tui/widgets/input"
 import { image } from "@zaly/tui/widgets/image"
 import { picker, type PickerItem } from "@zaly/tui/widgets/picker"
+import { each } from "@zaly/tui/widgets/each"
 import { overlay } from "@zaly/tui/widgets/overlay"
 import { discoverEndpoint, wsUrl, SoloistClient, type SoloistEvent } from "./soloist"
 import { startSoloist } from "./start-soloist"
@@ -82,8 +83,12 @@ const durationMs = signal<number>(0)
 const timeLabel = signal<string>("0:00 / 0:00")
 const statusLine = signal<string>("connecting to soloist…")
 const hasCover = signal<boolean>(false)
+/** Signal list holding the current cover path (0 or 1 element). */
+const coverItems = memo<readonly string[]>(() => (coverPath.get() ? [coverPath.get()!] : []))
 
 const client = new SoloistClient()
+
+
 
 async function updateTrack(state: PlaybackState): Promise<void> {
   nowTitle.set(trackName(state.item))
@@ -279,10 +284,11 @@ async function main(): Promise<void> {
         box(
           { flexDirection: "row", columnGap: 2 },
           // Cover art (falls back to nothing when the terminal lacks graphics)
-          box(
-            { visible: memo(() => hasCover.get()), width: 12 },
-            image({ src: coverPath.get() ?? "", width: 12, height: 6, alt: "" }),
-          ),
+          each({
+            items: coverItems,
+            key: (p) => p,
+            children: (p) => image({ src: p, width: 12, height: 6, alt: "" }),
+          }),
           box(
             { flexDirection: "column", flexGrow: 1 },
             text(({ style: s }) => s.bold(nowTitle.get()), { fg: "primary" }),
