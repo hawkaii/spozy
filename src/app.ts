@@ -15,6 +15,7 @@ import { image } from "@zaly/tui/widgets/image"
 import { picker, type PickerItem } from "@zaly/tui/widgets/picker"
 import { each } from "@zaly/tui/widgets/each"
 import { overlay } from "@zaly/tui/widgets/overlay"
+import { divider } from "@zaly/tui/widgets/divider"
 import { discoverEndpoint, wsUrl, SoloistClient, type SoloistEvent } from "./soloist"
 import { startSoloist } from "./start-soloist"
 import { search, type SearchResult } from "./search"
@@ -280,7 +281,8 @@ async function main(): Promise<void> {
   renderer.ui.add(
     () =>
       box(
-        { flexDirection: "column", padding: [0, 1], border: "rounded", borderStyle: "border" },
+        { flexDirection: "column", padding: [0, 1], style: "ui", width: "fill" },
+        divider(),
         box(
           { flexDirection: "row", columnGap: 2 },
           // Cover art (falls back to nothing when the terminal lacks graphics)
@@ -312,6 +314,7 @@ async function main(): Promise<void> {
           const rep = p.options?.repeat && p.options.repeat !== "off" ? s.accent(`repeat ${p.options.repeat}`) : s.comment("repeat off")
           return `${vol}  ${shuf}  ${rep}  ${s.comment(statusLine.get())}`
         }),
+        divider(),
       ),
   )
 
