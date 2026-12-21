@@ -56,28 +56,30 @@ export async function search(query: string, kinds: SearchKind[] = ["track", "art
   const results: SearchResult[] = []
 
   for (const track of data.tracks?.items ?? []) {
+    if (!track?.uri || !track?.name) continue
     results.push({
       kind: "track",
       uri: track.uri,
       name: track.name,
-      subtitle: (track.artists ?? []).map((a) => a.name).filter(Boolean).join(", "),
+      subtitle: (track.artists ?? []).map((a) => a?.name).filter(Boolean).join(", "),
       duration_ms: track.duration_ms,
     })
   }
   for (const artist of data.artists?.items ?? []) {
-    if (!artist.name || !artist.id) continue
+    if (!artist?.name || !artist?.id) continue
     results.push({ kind: "artist", uri: `spotify:artist:${artist.id}`, name: artist.name, subtitle: "artist" })
   }
   for (const album of data.albums?.items ?? []) {
+    if (!album?.uri || !album?.name) continue
     results.push({
       kind: "album",
       uri: album.uri,
       name: album.name,
-      subtitle: (album.artists ?? []).map((a) => a.name).filter(Boolean).join(", "),
+      subtitle: (album.artists ?? []).map((a) => a?.name).filter(Boolean).join(", "),
     })
   }
   for (const playlist of data.playlists?.items ?? []) {
-    if (!playlist.uri) continue
+    if (!playlist?.uri || !playlist?.name) continue
     results.push({
       kind: "playlist",
       uri: playlist.uri,
