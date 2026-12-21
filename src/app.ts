@@ -292,18 +292,34 @@ async function main(): Promise<void> {
     renderer.overlay.open(() => searchOverlay(renderer))
   }
 
-  const endpoint = discoverEndpoint()
-  if (!endpoint) {
-    statusLine.set("soloist ws not found — start it with --ws 127.0.0.1:9090")
-    return
+  // Connect to Soloist, retrying while it is not running yet (Spotifast starts it).
+  let connectedUrl: string | undefined
+  async function connectLoop(): Promise<void> {
+    const endpoint = discoverEndpoint()
+    if (!endpoint) {
+      statusLine.set("soloist ws not found — start Spotifast or soloist --ws")
+      return
+    }
+    const url = wsUrl(endpoint)
+    try {
+      await client.connect(url)
+      connectedUrl = url
+      statusLine.set(`connected to ${url}`)
+      client.send("get_state")
+    } catch {
+      statusLine.set(`waiting for soloist at ${url}…`)
+    }
   }
-  try {
-    await client.connect(wsUrl(endpoint))
-    statusLine.set(`connected to ${wsUrl(endpoint)}`)
-    client.send("get_state")
-  } catch {
-    statusLine.set(`failed to connect to ${wsUrl(endpoint)}`)
-  }
+
+  await connectLoop()
+  setInterval(() => {
+    const endpoint = discoverEndpoint()
+    if (!endpoint) return
+    const url = wsUrl(endpoint)
+    if (url === connectedUrl && client.connected) return
+    if (client.connected) return
+    void connectLoop()
+  }, 3000)
 }
 
 main().catch((err) => {
