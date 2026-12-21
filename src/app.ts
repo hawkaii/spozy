@@ -210,6 +210,9 @@ function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
     debounce = setTimeout(() => void runSearch(value), 180)
   })
 
+  const previewPath = signal<string | undefined>(undefined)
+  const previewItems = memo<readonly string[]>(() => (previewPath.get() ? [previewPath.get()!] : []))
+
   const list = picker<SearchItem>({
     items: items.get,
     input: field,
@@ -246,8 +249,28 @@ function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
       }),
       text(() => (items.get().length ? " · ↑↓ move · enter play · esc close" : ""), { fg: "comment" }),
     ),
-    list,
+    box(
+      { flexDirection: "row", columnGap: 2 },
+      box({ flexGrow: 1 }, list),
+      each({
+        items: previewItems,
+        key: (p) => p,
+        children: (p) => image({ src: p, width: 12, height: 6, alt: "" }),
+      }),
+    ),
   )
+
+  list.on("changed", ({ item }) => {
+    const url = item?.result?.cover
+    if (!url) {
+      previewPath.set(undefined)
+      return
+    }
+    previewPath.set(url)
+    void cacheCover(url).then((local) => {
+      if (local) previewPath.set(local)
+    })
+  })
 
   panel.on("close", () => clearTimeout(debounce))
 
