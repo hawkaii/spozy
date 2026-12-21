@@ -45,3 +45,51 @@ export function cacheCover(url: string | undefined): Promise<string | undefined>
   inflight.set(dest, p)
   return p
 }
+
+/** Resolve a cover URL from a Spotify URI via the Web API, then oEmbed. */
+export async function coverForUri(uri: string | undefined): Promise<string | undefined> {
+  if (!uri) return undefined
+  const parts = uri.split(":")
+  const [kind, id] = parts.length === 3 ? [parts[1], parts[2]] : []
+  if (!id) return undefined
+  if (kind === "track" || kind === "episode") {
+    try {
+      const { ensureToken } = await import("./auth")
+      const token = await ensureToken()
+      if (token) {
+        const res = await fetch(`https://api.spotify.com/v1/${kind}s/${id}`, {
+          headers: { Authorization: `Bearer ${token.access_token}` },
+        })
+        if (res.ok) {
+          const data = (await res.json()) as { album?: { images?: { url?: string }[] }; images?: { url?: string }[] }
+          const images = data.album?.images ?? data.images ?? []
+          const ranked = images.filter((i) => i?.url)
+          if (ranked.length) return ranked[0]?.url
+        }
+      }
+    } catch {
+      /* fall through to oEmbed */
+    }
+    try {
+      const res = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(`https://open.spotify.com/${kind}/${id}`))
+      if (res.ok) {
+        const data = (await res.json()) as { thumbnail_url?: string }
+        if (data.thumbnail_url) return data.thumbnail_url
+      }
+    } catch {
+      /* nothing */
+    }
+  }
+  if (kind === "album" || kind === "playlist" || kind === "artist") {
+    try {
+      const res = await fetch("https://open.spotify.com/oembed?url=" + encodeURIComponent(`https://open.spotify.com/${kind}/${id}`))
+      if (res.ok) {
+        const data = (await res.json()) as { thumbnail_url?: string }
+        if (data.thumbnail_url) return data.thumbnail_url
+      }
+    } catch {
+      /* nothing */
+    }
+  }
+  return undefined
+}
