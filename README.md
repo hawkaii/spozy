@@ -59,3 +59,17 @@ or write `{"clientId":"..."}` to `~/.config/spozy/config.json` and run
 ```sh
 bun check
 ```
+
+## Soloist (no Spotifast needed)
+
+spozy starts its own Soloist automatically using:
+
+- the Soloist binary Spotifast downloaded (`~/.local/state/spotifast/soloist/builds/<digest>/soloist`) or a `soloist` on `PATH`
+- the Soloist API key at `~/.config/spozy/soloist-key` (or `$SPOZY_SOLOIST_KEY`)
+- data dir `~/.local/share/soloist` (holds the stored Spotify session)
+
+If the data dir has no stored session yet, pair once:
+
+```sh
+~/.local/share/soloist/... # or run `bun run start-soloist` and choose "spozy" in the Spotify app
+```
