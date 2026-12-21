@@ -138,9 +138,13 @@ export async function login(): Promise<StoredToken | undefined> {
       if (reqUrl.pathname !== "/login") return new Response("not found", { status: 404 })
       const code = reqUrl.searchParams.get("code")
       const gotState = reqUrl.searchParams.get("state")
-      if (!code || gotState !== state) {
-        return new Response("login failed", { status: 400 })
+      if (!code) {
+        return new Response("login failed: no code", { status: 400 })
       }
+      if (gotState && gotState !== state) {
+        return new Response("login failed: state mismatch", { status: 400 })
+      }
+      if (!gotState) console.error("[spozy] redirect had no state; continuing")
       resolveCode(code)
       return new Response("spozy: login complete, you can close this tab.", {
         headers: { "content-type": "text/plain" },
