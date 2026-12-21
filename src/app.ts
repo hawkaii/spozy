@@ -20,7 +20,7 @@ import { discoverEndpoint, wsUrl, SoloistClient, type SoloistEvent } from "./sol
 import { startSoloist } from "./start-soloist"
 import { search, type SearchResult } from "./search"
 import { ensureToken } from "./auth"
-import { cacheCover } from "./covers"
+import { cacheCover, coverForUri } from "./covers"
 import { keymap, loadConfig } from "./keymap"
 
 type Entity = {
@@ -88,24 +88,38 @@ const hasCover = signal<boolean>(false)
 const coverItems = memo<readonly string[]>(() => (coverPath.get() ? [coverPath.get()!] : []))
 
 const client = new SoloistClient()
+let rendererRef: Awaited<ReturnType<typeof createRenderer>> | undefined
 
 
+
+let trackSeq = 0
 
 async function updateTrack(state: PlaybackState): Promise<void> {
+  const seq = ++trackSeq
   nowTitle.set(trackName(state.item))
   nowArtist.set(trackArtist(state.item))
   nowAlbum.set(trackAlbum(state.item))
   durationMs.set(state.item?.decorations?.playback?.duration_ms ?? 0)
 
-  const url = trackCover(state.item)
+  const uri = state.item?.uri
+  let url = trackCover(state.item)
+  // Soloist may omit cover URLs (e.g. local/queued items); resolve from the URI.
+  if (!url && uri) url = await coverForUri(uri)
+  if (seq !== trackSeq) return
   if (!url) {
     coverPath.set(undefined)
     hasCover.set(false)
     return
   }
-  coverPath.set(url) // key for the image widget; resolved below
+  // Only ever point the image widget at a local, cached file. Download first,
+  // then swap the path so the keyed `each` remounts with the real picture.
   const local = await cacheCover(url)
-  if (local && coverPath.get() === url) {
+  if (seq !== trackSeq) return
+  if (local) {
+    // Inline KGP (Ghostty) keeps the previous picture painted on the cells
+    // until something clears it. Delete placed images before swapping so the
+    // new cover repaints cleanly.
+    rendererRef?.terminal.deleteImages()
     coverPath.set(local)
     hasCover.set(true)
   }
@@ -292,6 +306,7 @@ async function main(): Promise<void> {
   const keys = keymap(config)
 
   const renderer = await createRenderer()
+  rendererRef = renderer
   if (config.theme) {
     try {
       renderer.theme = await loadTheme(config.theme)
