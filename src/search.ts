@@ -13,23 +13,35 @@ export type SearchResult = {
   name: string
   subtitle: string
   duration_ms?: number
+  /** Album/cover art URL (smallest suitable). */
+  cover?: string
+  album?: string
 }
 
 type Named = { name?: string }
 type Artist = { id?: string; name?: string }
+type Image = { url?: string; width?: number }
 type Track = {
   uri: string
   name: string
   artists?: Artist[]
   duration_ms?: number
+  album?: { name?: string; images?: Image[] }
 }
-type Album = { uri: string; name: string; artists?: Artist[] }
+type Album = { uri: string; name: string; artists?: Artist[]; images?: Image[] }
 type Playlist = { uri: string; name: string; owner?: { display_name?: string } }
 type SearchResponse = {
   tracks?: { items?: Track[] }
   albums?: { items?: Album[] }
   artists?: { items?: Artist[] }
   playlists?: { items?: Playlist[] }
+}
+
+function pickCover(images?: Image[]): string | undefined {
+  if (!images?.length) return undefined
+  // Spotify orders large -> small; prefer the smallest image >= 160px, else the last.
+  const ranked = images.filter((i) => i?.url).sort((a, b) => (a.width ?? 0) - (b.width ?? 0))
+  return (ranked.find((i) => (i.width ?? 0) >= 160) ?? ranked[ranked.length - 1])?.url
 }
 
 function fmtTime(ms?: number): string {
@@ -63,6 +75,8 @@ export async function search(query: string, kinds: SearchKind[] = ["track", "art
       name: track.name,
       subtitle: (track.artists ?? []).map((a) => a?.name).filter(Boolean).join(", "),
       duration_ms: track.duration_ms,
+      album: track.album?.name,
+      cover: pickCover(track.album?.images),
     })
   }
   for (const artist of data.artists?.items ?? []) {
@@ -76,6 +90,7 @@ export async function search(query: string, kinds: SearchKind[] = ["track", "art
       uri: album.uri,
       name: album.name,
       subtitle: (album.artists ?? []).map((a) => a?.name).filter(Boolean).join(", "),
+      cover: pickCover(album.images),
     })
   }
   for (const playlist of data.playlists?.items ?? []) {
