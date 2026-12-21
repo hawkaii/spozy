@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "start": "bun run src/app.ts",
-    "typecheck": "bun check"
+    "typecheck": "bun check",
+    "login": "bun run src/login.ts"
   },
   "devDependencies": {
     "@types/bun": "latest"
