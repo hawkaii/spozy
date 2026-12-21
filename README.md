@@ -44,15 +44,38 @@ or write `{"clientId":"..."}` to `~/.config/spozy/config.json` and run
 
 ## Keys
 
-| Key   | Action                       |
-| ----- | ---------------------------- |
-| /     | open search                  |
-| space | play/pause                   |
-| n     | next track                   |
-| p     | previous                     |
-| ↑ ↓   | move in search results       |
-| enter | play the highlighted result  |
-| esc   | close search                 |
+## Keys (vim-friendly)
+
+| Key        | Action                         |
+| ---------- | ------------------------------ |
+| `/`        | search                         |
+| `space` `p`| play / pause                   |
+| `n` / `N`  | next / previous track          |
+| `h` / `l`  | seek -5s / +5s                 |
+| `+` / `-`  | volume up / down               |
+| `s`        | shuffle                        |
+| `r`        | cycle repeat (off/context/track)|
+| `j` / `k`  | move down / up in results      |
+| `g g` / `G`| first / last result            |
+| `q`        | quit                           |
+| `enter`    | play the highlighted result    |
+| `esc`      | close search                   |
+
+## Configuration
+
+`~/.config/spozy/config.json`:
+
+```json
+{
+  "theme": "kanagawa-wave",
+  "keys": { "next": ["n"], "seekForward": ["l", "right"] }
+}
+```
+
+Theme names are any bundled `@zaly/tui` theme (e.g. `tokyonight-moon`,
+`catppuccin-mocha`, `gruvbox-dark-medium`, `rose-pine`, `kanagawa-wave`).
+Cover art is cached under `~/.cache/spozy/covers/` and drawn with the Kitty
+Graphics Protocol when the terminal supports it (Ghostty, Kitty, WezTerm).
 
 ## Type check
 
