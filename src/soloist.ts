@@ -5,7 +5,7 @@
  * (default ~/.local/share/soloist). See:
  * https://developer.spotify.com/personal/documentation/soloist/reference/websocket-api
  */
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
@@ -22,16 +22,51 @@ export function defaultDataDir(): string {
   return join(base, "soloist")
 }
 
-export function discoverEndpoint(
-  dataDir: string = process.env.SOLOIST_DATA_DIR ?? defaultDataDir(),
-): Endpoint | undefined {
-  const addrFile = join(dataDir, "ws.addr")
-  const portFile = join(dataDir, "ws.port")
+/** Spotifast keeps its Soloist data (and ws.addr/ws.port) under its state dir. */
+function spotifastSoloistDirs(): string[] {
+  const xdg = process.env.XDG_STATE_HOME
+  const state = xdg && xdg.length > 0 ? xdg : join(homedir(), ".local", "state")
+  return [join(state, "spotifast", "soloist")]
+}
+
+function readEndpoint(dir: string): Endpoint | undefined {
+  const addrFile = join(dir, "ws.addr")
+  const portFile = join(dir, "ws.port")
   if (!existsSync(addrFile) || !existsSync(portFile)) return undefined
   const addr = readFileSync(addrFile, "utf8").trim()
   const port = Number(readFileSync(portFile, "utf8").trim())
   if (!addr || !Number.isFinite(port)) return undefined
   return { addr, port }
+}
+
+export function discoverEndpoint(
+  dataDir: string = process.env.SOLOIST_DATA_DIR ?? defaultDataDir(),
+): Endpoint | undefined {
+  const direct = readEndpoint(dataDir)
+  if (direct) return direct
+  // Soloist started by Spotifast lives under its state dir, per account.
+  if (!process.env.SOLOIST_DATA_DIR) {
+    for (const root of spotifastSoloistDirs()) {
+      if (!existsSync(root)) continue
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          const ep = readEndpoint(join(root, entry.name))
+          if (ep) return ep
+        }
+      }
+      // also check accounts/ subdirectories
+      const accounts = join(root, "accounts")
+      if (existsSync(accounts)) {
+        for (const entry of readdirSync(accounts, { withFileTypes: true })) {
+          if (entry.isDirectory()) {
+            const ep = readEndpoint(join(accounts, entry.name))
+            if (ep) return ep
+          }
+        }
+      }
+    }
+  }
+  return undefined
 }
 
 export function wsUrl(endpoint: Endpoint): string {
