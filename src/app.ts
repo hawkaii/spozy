@@ -2,18 +2,24 @@
  * spozy — a terminal music player for Spotify Soloist.
  *
  * Search (Spotify Web API) → play (Soloist WebSocket).
+ * The UI mirrors zaly: a theme-bound footer, vim-friendly keys, and
+ * Kitty-graphics cover art when the terminal supports it.
  */
-import { createRenderer, effect, signal } from "@zaly/tui"
+import { createRenderer, effect, signal, memo, type Node, type RenderCtx } from "@zaly/tui"
+import { loadTheme } from "@zaly/tui/themes"
 import { box } from "@zaly/tui/widgets/box"
 import { text } from "@zaly/tui/widgets/text"
 import { progress } from "@zaly/tui/widgets/progress"
 import { input } from "@zaly/tui/widgets/input"
+import { image } from "@zaly/tui/widgets/image"
 import { picker, type PickerItem } from "@zaly/tui/widgets/picker"
 import { overlay } from "@zaly/tui/widgets/overlay"
 import { discoverEndpoint, wsUrl, SoloistClient, type SoloistEvent } from "./soloist"
 import { startSoloist } from "./start-soloist"
 import { search, type SearchResult } from "./search"
-import { ensureToken, login } from "./auth"
+import { ensureToken } from "./auth"
+import { cacheCover } from "./covers"
+import { keymap, loadConfig } from "./keymap"
 
 type Entity = {
   uri?: string
@@ -23,6 +29,7 @@ type Entity = {
     creators?: { entity?: { decorations?: { identity?: { name?: string } } } }[]
     parent?: { entity?: { decorations?: { identity?: { name?: string } } } }
     playback?: { duration_ms?: number }
+    visual_identity?: { cover?: { url?: string; size?: string }[] }
   }
 }
 
@@ -57,24 +64,45 @@ function trackAlbum(item?: Entity): string {
   return item?.decorations?.parent?.entity?.decorations?.identity?.name ?? ""
 }
 
+function trackCover(item?: Entity): string | undefined {
+  const covers = item?.decorations?.visual_identity?.cover ?? []
+  const ranked = covers.filter((c) => c?.url).sort((a, b) => (a.size === "large" ? -1 : 1))
+  return ranked[0]?.url
+}
+
 // -- state -----------------------------------------------------------------
 
 const playback = signal<PlaybackState>({})
 const nowTitle = signal<string>("Nothing playing")
 const nowArtist = signal<string>("")
 const nowAlbum = signal<string>("")
+const coverPath = signal<string | undefined>(undefined)
 const fraction = signal<number>(0)
 const durationMs = signal<number>(0)
 const timeLabel = signal<string>("0:00 / 0:00")
 const statusLine = signal<string>("connecting to soloist…")
+const hasCover = signal<boolean>(false)
 
 const client = new SoloistClient()
 
-function updateTrack(state: PlaybackState): void {
+async function updateTrack(state: PlaybackState): Promise<void> {
   nowTitle.set(trackName(state.item))
   nowArtist.set(trackArtist(state.item))
   nowAlbum.set(trackAlbum(state.item))
   durationMs.set(state.item?.decorations?.playback?.duration_ms ?? 0)
+
+  const url = trackCover(state.item)
+  if (!url) {
+    coverPath.set(undefined)
+    hasCover.set(false)
+    return
+  }
+  coverPath.set(url) // key for the image widget; resolved below
+  const local = await cacheCover(url)
+  if (local && coverPath.get() === url) {
+    coverPath.set(local)
+    hasCover.set(true)
+  }
 }
 
 function applyEvent(event: SoloistEvent): void {
@@ -82,20 +110,20 @@ function applyEvent(event: SoloistEvent): void {
     case "auth_state":
       statusLine.set(
         event.logged_in
-          ? `${event.device_name ?? "soloist"} · active: ${event.is_active ? "yes" : "no"}`
-          : "not logged in — pair with Spotify Connect",
+          ? `${event.device_name ?? "soloist"}${event.is_active ? " · active" : ""}`
+          : "not logged in — connect spozy in Spotify",
       )
       break
     case "playback_state": {
       const state = event as unknown as PlaybackState
       playback.set(state)
-      updateTrack(state)
+      void updateTrack(state)
       break
     }
     case "track_changed": {
       const next = { ...playback.get(), item: event.item as Entity | undefined }
       playback.set(next)
-      updateTrack(next)
+      void updateTrack(next)
       break
     }
     case "playback_changed":
@@ -112,9 +140,6 @@ function applyEvent(event: SoloistEvent): void {
     case "options_changed":
       playback.set({ ...playback.get(), options: event.options as PlaybackState["options"] })
       break
-    case "command_result":
-      if (event.command === "play") statusLine.set("playing")
-      break
     case "error":
       statusLine.set(`error: ${String(event.message ?? "unknown")}`)
       break
@@ -127,13 +152,12 @@ type SearchItem = PickerItem & { result: SearchResult }
 
 const KIND_ICON: Record<string, string> = {
   track: "♪",
-  artist: "👤",
+  artist: "◉",
   album: "▣",
   playlist: "☰",
 }
 
 function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
-  const query = signal<string>("")
   const items = signal<SearchItem[]>([])
   const loading = signal<boolean>(false)
 
@@ -154,7 +178,7 @@ function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
       items.set(
         results.map((r) => ({
           text: r.name,
-          name: `${KIND_ICON[r.kind] ?? "•"} ${r.name}`,
+          name: r.name,
           desc: `${r.subtitle}${r.duration_ms ? ` · ${fmtTime(r.duration_ms)}` : ""}`,
           result: r,
         })),
@@ -169,14 +193,13 @@ function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
   }
 
   const field = input({
-    placeholder: "search songs, artists, albums…",
+    placeholder: "Search songs, artists, albums…",
     value: "",
   })
   field.on("mount", () => renderer.input.focus(field))
 
   effect(() => {
     const value = field.state.value ?? ""
-    query.set(value)
     clearTimeout(debounce)
     debounce = setTimeout(() => void runSearch(value), 180)
   })
@@ -184,32 +207,43 @@ function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
   const list = picker<SearchItem>({
     items: items.get,
     input: field,
-    maxHeight: 12,
+    maxHeight: 14,
     counter: true,
+    render: (item, ctx) => {
+      const s = ctx.style
+      const kind = item.result?.kind ?? "track"
+      const icon = s.muted(KIND_ICON[kind] ?? "•")
+      const title = ctx.active ? s.accent.bold(item.name ?? item.text) : s.primary(item.name ?? item.text)
+      const desc = s.comment(item.desc ?? "")
+      return `${icon} ${title}  ${desc}`
+    },
   })
 
   const panel = overlay(
     {
-      x: 2,
+      x: 0,
       y: 2,
       zIndex: 10,
-      width: "fill",
+      horizontalAnchor: "center",
+      width: "80%",
       flexDirection: "column",
       border: "rounded",
-      borderTitle: "search",
+      borderTitle: " search ",
+      borderTitleAlign: "left",
       padding: [0, 1],
     },
     field,
     box(
-      { height: 1 },
-      text(() => (loading.get() ? "searching…" : items.get().length ? `${items.get().length} results` : "type to search")),
+      { flexDirection: "row", height: 1, columnGap: 1, padding: [0, 0] },
+      text(() => (loading.get() ? "searching…" : items.get().length ? `${items.get().length} results` : "type to search"), {
+        fg: "comment",
+      }),
+      text(() => (items.get().length ? " · ↑↓ move · enter play · esc close" : ""), { fg: "comment" }),
     ),
     list,
   )
 
-  panel.on("close", () => {
-    clearTimeout(debounce)
-  })
+  panel.on("close", () => clearTimeout(debounce))
 
   list.on("accept", ({ item }) => {
     const result = item.result
@@ -225,26 +259,53 @@ function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
 // -- main -------------------------------------------------------------------
 
 async function main(): Promise<void> {
+  const config = loadConfig()
+  const keys = keymap(config)
+
   const renderer = await createRenderer()
+  if (config.theme) {
+    try {
+      renderer.theme = await loadTheme(config.theme)
+    } catch {
+      /* fall back to the default theme */
+    }
+  }
   client.on(applyEvent)
 
   renderer.ui.add(
     () =>
       box(
-        { border: "rounded", padding: [0, 1], flexDirection: "column" },
+        { flexDirection: "column", padding: [0, 1], border: "rounded", borderStyle: "border" },
         box(
-          { flexDirection: "row", gap: 1 },
-          text(() => `▶ ${nowTitle.get()}`),
-          text(() => (nowArtist.get() ? `· ${nowArtist.get()}` : "")),
-          text(() => (nowAlbum.get() ? `· ${nowAlbum.get()}` : "")),
+          { flexDirection: "row", columnGap: 2 },
+          // Cover art (falls back to nothing when the terminal lacks graphics)
+          box(
+            { visible: memo(() => hasCover.get()), width: 12 },
+            image({ src: coverPath.get() ?? "", width: 12, height: 6, alt: "" }),
+          ),
+          box(
+            { flexDirection: "column", flexGrow: 1 },
+            text(({ style: s }) => s.bold(nowTitle.get()), { fg: "primary" }),
+            text(() => (nowArtist.get() ? nowArtist.get() : ""), { fg: "fg" }),
+            text(() => (nowAlbum.get() ? nowAlbum.get() : ""), { fg: "comment" }),
+          ),
         ),
-        progress({ value: fraction.get, label: () => timeLabel.get(), width: "fill" }),
-        text(
-          () =>
-            `⏮ ⏯ ⏭  vol ${playback.get().volume ?? 0}%  ` +
-            `shuffle ${playback.get().options?.shuffle ? "on" : "off"}  ` +
-            `repeat ${playback.get().options?.repeat ?? "off"}  ${statusLine.get()}   / search`,
-        ),
+        progress({
+          value: fraction.get,
+          label: () => timeLabel.get(),
+          width: "fill",
+          complete: "━",
+          incomplete: "─",
+          color: "accent",
+          trackColor: "selection",
+        }),
+        text(({ style: s }) => {
+          const p = playback.get()
+          const vol = `${s.success("vol")} ${p.volume ?? 0}%`
+          const shuf = p.options?.shuffle ? s.accent("shuffle on") : s.comment("shuffle off")
+          const rep = p.options?.repeat && p.options.repeat !== "off" ? s.accent(`repeat ${p.options.repeat}`) : s.comment("repeat off")
+          return `${vol}  ${shuf}  ${rep}  ${s.comment(statusLine.get())}`
+        }),
       ),
   )
 
@@ -265,31 +326,63 @@ async function main(): Promise<void> {
     timeLabel.set(`${fmtTime(current)} / ${fmtTime(dur)}`)
   }, 250)
 
-  renderer.bind({
-    id: "spozy.toggle",
-    keys: "space",
-    fn: () => client.send(playback.get().status === "playing" ? "pause" : "play"),
-  })
-  renderer.bind({ id: "spozy.next", keys: "n", fn: () => client.send("skip_next") })
-  renderer.bind({ id: "spozy.prev", keys: "p", fn: () => client.send("skip_prev") })
+  const seek = (delta: number) => {
+    const state = playback.get()
+    const pos = state.position
+    if (!pos || durationMs.get() <= 0) return
+    const current = Math.max(0, Math.min(durationMs.get(), pos.position_ms + (Date.now() - pos.timestamp_ms) * pos.speed))
+    client.send("seek", { position_ms: Math.round(current + delta) })
+  }
+  const nudgeVolume = (delta: number) => {
+    const v = Math.max(0, Math.min(100, (playback.get().volume ?? 50) + delta))
+    client.send("set_volume", { volume: v })
+  }
+  const cycleRepeat = () => {
+    const modes = ["off", "context", "track"]
+    const cur = playback.get().options?.repeat ?? "off"
+    const next = modes[(modes.indexOf(cur) + 1) % modes.length] ?? "off"
+    if (next === "off") {
+      client.send("set_repeat_context", { enabled: false })
+      client.send("set_repeat_track", { enabled: false })
+    } else if (next === "context") {
+      client.send("set_repeat_track", { enabled: false })
+      client.send("set_repeat_context", { enabled: true })
+    } else {
+      client.send("set_repeat_context", { enabled: false })
+      client.send("set_repeat_track", { enabled: true })
+    }
+  }
 
-  // "/" opens the search overlay.
-  renderer.bind({
-    id: "spozy.search",
-    keys: "/",
-    fn: () => {
-      if (renderer.input.focused) return
-      void openSearch()
-    },
+  const bindAll = (name: string, fn: () => void) => {
+    for (const key of keys[name] ?? []) {
+      renderer.bind({ id: `spozy.${name}.${key}`, keys: key, fn })
+    }
+  }
+
+  bindAll("search", () => {
+    if (renderer.input.focused) return
+    void openSearch()
   })
+  bindAll("toggle", () => client.send(playback.get().status === "playing" ? "pause" : "play"))
+  bindAll("next", () => client.send("skip_next"))
+  bindAll("prev", () => client.send("skip_prev"))
+  bindAll("seekForward", () => seek(5000))
+  bindAll("seekBackward", () => seek(-5000))
+  bindAll("volumeUp", () => nudgeVolume(5))
+  bindAll("volumeDown", () => nudgeVolume(-5))
+  bindAll("shuffle", () => {
+    const on = !playback.get().options?.shuffle
+    client.send("set_shuffle", { enabled: on })
+  })
+  bindAll("repeat", cycleRepeat)
+  bindAll("quit", () => renderer.stop())
 
   async function openSearch(): Promise<void> {
     const token = await ensureToken()
     if (!token) {
-      statusLine.set("search needs Spotify login — run `bun run src/login.ts`")
+      statusLine.set("search needs Spotify login — run `bun run login`")
       return
     }
-    statusLine.set("search: type, ↑↓, enter to play, esc to close")
     renderer.overlay.open(() => searchOverlay(renderer))
   }
 
@@ -303,11 +396,7 @@ async function main(): Promise<void> {
       if (!startedAttempt) {
         startedAttempt = true
         statusLine.set("starting soloist…")
-        const pid = startSoloist()
-        if (pid === undefined) {
-          statusLine.set("no soloist: set ~/.config/spozy/soloist-key")
-          return
-        }
+        startSoloist()
       }
       return
     }
@@ -315,7 +404,7 @@ async function main(): Promise<void> {
     try {
       await client.connect(url)
       connectedUrl = url
-      statusLine.set(`connected to ${url}`)
+      statusLine.set(`connected · ${url}`)
       client.send("get_state")
     } catch {
       if (!startedAttempt) {
@@ -333,8 +422,8 @@ async function main(): Promise<void> {
     const endpoint = discoverEndpoint()
     if (!endpoint) return
     const url = wsUrl(endpoint)
-    if (url === connectedUrl && client.connected) return
     if (client.connected) return
+    if (url === connectedUrl) return
     void connectLoop()
   }, 3000)
 }
