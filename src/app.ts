@@ -11,6 +11,7 @@ import { input } from "@zaly/tui/widgets/input"
 import { picker, type PickerItem } from "@zaly/tui/widgets/picker"
 import { overlay } from "@zaly/tui/widgets/overlay"
 import { discoverEndpoint, wsUrl, SoloistClient, type SoloistEvent } from "./soloist"
+import { startSoloist } from "./start-soloist"
 import { search, type SearchResult } from "./search"
 import { ensureToken, login } from "./auth"
 
@@ -292,12 +293,22 @@ async function main(): Promise<void> {
     renderer.overlay.open(() => searchOverlay(renderer))
   }
 
-  // Connect to Soloist, retrying while it is not running yet (Spotifast starts it).
+  // Connect to Soloist, retrying while it is not running. If nothing is
+  // listening, spozy starts Soloist itself (using the stored API key).
   let connectedUrl: string | undefined
+  let startedAttempt = false
   async function connectLoop(): Promise<void> {
     const endpoint = discoverEndpoint()
     if (!endpoint) {
-      statusLine.set("soloist ws not found — start Spotifast or soloist --ws")
+      if (!startedAttempt) {
+        startedAttempt = true
+        statusLine.set("starting soloist…")
+        const pid = startSoloist()
+        if (pid === undefined) {
+          statusLine.set("no soloist: set ~/.config/spozy/soloist-key")
+          return
+        }
+      }
       return
     }
     const url = wsUrl(endpoint)
@@ -307,7 +318,13 @@ async function main(): Promise<void> {
       statusLine.set(`connected to ${url}`)
       client.send("get_state")
     } catch {
-      statusLine.set(`waiting for soloist at ${url}…`)
+      if (!startedAttempt) {
+        startedAttempt = true
+        statusLine.set("starting soloist…")
+        startSoloist()
+      } else {
+        statusLine.set(`waiting for soloist at ${url}…`)
+      }
     }
   }
 
