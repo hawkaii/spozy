@@ -1,14 +1,18 @@
 /**
  * spozy — a terminal music player for Spotify Soloist.
  *
- * Prototype: connects to a running Soloist daemon, renders now-playing
- * and playback controls with @zaly/tui.
+ * Search (Spotify Web API) → play (Soloist WebSocket).
  */
-import { createRenderer, signal } from "@zaly/tui"
+import { createRenderer, effect, signal } from "@zaly/tui"
 import { box } from "@zaly/tui/widgets/box"
 import { text } from "@zaly/tui/widgets/text"
 import { progress } from "@zaly/tui/widgets/progress"
+import { input } from "@zaly/tui/widgets/input"
+import { picker, type PickerItem } from "@zaly/tui/widgets/picker"
+import { overlay } from "@zaly/tui/widgets/overlay"
 import { discoverEndpoint, wsUrl, SoloistClient, type SoloistEvent } from "./soloist"
+import { search, type SearchResult } from "./search"
+import { ensureToken, login } from "./auth"
 
 type Entity = {
   uri?: string
@@ -107,11 +111,117 @@ function applyEvent(event: SoloistEvent): void {
     case "options_changed":
       playback.set({ ...playback.get(), options: event.options as PlaybackState["options"] })
       break
+    case "command_result":
+      if (event.command === "play") statusLine.set("playing")
+      break
     case "error":
       statusLine.set(`error: ${String(event.message ?? "unknown")}`)
       break
   }
 }
+
+// -- search overlay ---------------------------------------------------------
+
+type SearchItem = PickerItem & { result: SearchResult }
+
+const KIND_ICON: Record<string, string> = {
+  track: "♪",
+  artist: "👤",
+  album: "▣",
+  playlist: "☰",
+}
+
+function searchOverlay(renderer: Awaited<ReturnType<typeof createRenderer>>) {
+  const query = signal<string>("")
+  const items = signal<SearchItem[]>([])
+  const loading = signal<boolean>(false)
+
+  let debounce: ReturnType<typeof setTimeout> | undefined
+  let requestId = 0
+
+  async function runSearch(q: string): Promise<void> {
+    const id = ++requestId
+    if (!q.trim()) {
+      items.set([])
+      loading.set(false)
+      return
+    }
+    loading.set(true)
+    try {
+      const results = await search(q)
+      if (id !== requestId) return
+      items.set(
+        results.map((r) => ({
+          text: r.name,
+          name: `${KIND_ICON[r.kind] ?? "•"} ${r.name}`,
+          desc: `${r.subtitle}${r.duration_ms ? ` · ${fmtTime(r.duration_ms)}` : ""}`,
+          result: r,
+        })),
+      )
+    } catch (err) {
+      if (id !== requestId) return
+      items.set([])
+      statusLine.set(String(err instanceof Error ? err.message : err))
+    } finally {
+      if (id === requestId) loading.set(false)
+    }
+  }
+
+  const field = input({
+    placeholder: "search songs, artists, albums…",
+    value: "",
+  })
+  field.on("mount", () => renderer.input.focus(field))
+
+  effect(() => {
+    const value = field.state.value ?? ""
+    query.set(value)
+    clearTimeout(debounce)
+    debounce = setTimeout(() => void runSearch(value), 180)
+  })
+
+  const list = picker<SearchItem>({
+    items: items.get,
+    input: field,
+    maxHeight: 12,
+    counter: true,
+  })
+
+  const panel = overlay(
+    {
+      x: 2,
+      y: 2,
+      zIndex: 10,
+      width: "fill",
+      flexDirection: "column",
+      border: "rounded",
+      borderTitle: "search",
+      padding: [0, 1],
+    },
+    field,
+    box(
+      { height: 1 },
+      text(() => (loading.get() ? "searching…" : items.get().length ? `${items.get().length} results` : "type to search")),
+    ),
+    list,
+  )
+
+  panel.on("close", () => {
+    clearTimeout(debounce)
+  })
+
+  list.on("accept", ({ item }) => {
+    const result = item.result
+    if (!result) return
+    client.send("play", { uri: result.uri })
+    statusLine.set(`→ ${result.name}`)
+    panel.close()
+  })
+
+  return panel
+}
+
+// -- main -------------------------------------------------------------------
 
 async function main(): Promise<void> {
   const renderer = await createRenderer()
@@ -120,21 +230,21 @@ async function main(): Promise<void> {
   renderer.ui.add(
     () =>
       box(
-      { border: "rounded", padding: [0, 1], flexDirection: "column" },
-      box(
-        { flexDirection: "row", gap: 1 },
-        text(() => `▶ ${nowTitle.get()}`),
-        text(() => (nowArtist.get() ? `· ${nowArtist.get()}` : "")),
-        text(() => (nowAlbum.get() ? `· ${nowAlbum.get()}` : "")),
+        { border: "rounded", padding: [0, 1], flexDirection: "column" },
+        box(
+          { flexDirection: "row", gap: 1 },
+          text(() => `▶ ${nowTitle.get()}`),
+          text(() => (nowArtist.get() ? `· ${nowArtist.get()}` : "")),
+          text(() => (nowAlbum.get() ? `· ${nowAlbum.get()}` : "")),
+        ),
+        progress({ value: fraction.get, label: () => timeLabel.get(), width: "fill" }),
+        text(
+          () =>
+            `⏮ ⏯ ⏭  vol ${playback.get().volume ?? 0}%  ` +
+            `shuffle ${playback.get().options?.shuffle ? "on" : "off"}  ` +
+            `repeat ${playback.get().options?.repeat ?? "off"}  ${statusLine.get()}   / search`,
+        ),
       ),
-      progress({ value: fraction.get, label: () => timeLabel.get(), width: "fill" }),
-      text(
-        () =>
-          `⏮ ⏯ ⏭  vol ${playback.get().volume ?? 0}%  ` +
-          `shuffle ${playback.get().options?.shuffle ? "on" : "off"}  ` +
-          `repeat ${playback.get().options?.repeat ?? "off"}  ${statusLine.get()}`,
-      ),
-    ),
   )
 
   renderer.start()
@@ -161,6 +271,26 @@ async function main(): Promise<void> {
   })
   renderer.bind({ id: "spozy.next", keys: "n", fn: () => client.send("skip_next") })
   renderer.bind({ id: "spozy.prev", keys: "p", fn: () => client.send("skip_prev") })
+
+  // "/" opens the search overlay.
+  renderer.bind({
+    id: "spozy.search",
+    keys: "/",
+    fn: () => {
+      if (renderer.input.focused) return
+      void openSearch()
+    },
+  })
+
+  async function openSearch(): Promise<void> {
+    const token = await ensureToken()
+    if (!token) {
+      statusLine.set("search needs Spotify login — run `bun run src/login.ts`")
+      return
+    }
+    statusLine.set("search: type, ↑↓, enter to play, esc to close")
+    renderer.overlay.open(() => searchOverlay(renderer))
+  }
 
   const endpoint = discoverEndpoint()
   if (!endpoint) {
