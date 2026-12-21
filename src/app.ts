@@ -332,7 +332,7 @@ async function main(): Promise<void> {
         }),
         text(({ style: s }) => {
           const p = playback.get()
-          const vol = `${s.success("vol")} ${p.volume ?? 0}%`
+          const vol = `${s.comment("vol")} ${p.volume ?? 0}%`
           const shuf = p.options?.shuffle ? s.accent("shuffle on") : s.comment("shuffle off")
           const rep = p.options?.repeat && p.options.repeat !== "off" ? s.accent(`repeat ${p.options.repeat}`) : s.comment("repeat off")
           return `${vol}  ${shuf}  ${rep}  ${s.comment(statusLine.get())}`
