@@ -9,7 +9,9 @@
     "demo": "bun run src/main.ts --demo",
     "test": "bun test",
     "typecheck": "bun check",
-    "login": "bun run src/login.ts"
+    "login": "bun run src/main.ts login",
+    "setup": "bun run src/main.ts setup",
+    "release": "bun scripts/release.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",

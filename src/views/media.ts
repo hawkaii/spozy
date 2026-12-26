@@ -45,7 +45,7 @@ export function createMediaActions(opts: MediaOptions) {
       return false
     }
     if (player.state.loggedIn()) return true
-    toast("The player is not paired yet. This is separate from bun run login: play a song in Spotify on your phone, then pick “spozy” from its device list", "error")
+    toast("The player is not paired yet. This is separate from spozy login: play a song in Spotify on your phone, then pick “spozy” from its device list", "error")
     return false
   }
 

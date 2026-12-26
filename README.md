@@ -1,28 +1,24 @@
 # spozy
 
-A full-screen, keyboard-first music player for [Spotify Soloist](https://developer.spotify.com/documentation/soloist).
+A full-screen, keyboard-first Spotify player for your terminal.
 
-Built with Bun and [`@zaly/tui`](https://github.com/folke/zaly/tree/main/packages/tui).
+It has your library, playlists, search, queue, lyrics, cover art and themes, and plays through
+[Spotify Soloist](https://developer.spotify.com/documentation/soloist), Spotify's own background player.
 
-## Try it
+You need **Spotify Premium**, and Linux or a Mac with Apple Silicon.
+
+## Install
 
 ```sh
-bun install
-bun run demo    # made-up music, no account needed
-bun start       # your own Spotify
+curl -fsSL https://raw.githubusercontent.com/hawkaii/spozy/main/install.sh | sh
+spozy setup    # once: gets Soloist, saves your keys, logs you in
+spozy          # play
 ```
 
-`bun start --mini` shows only the player and leaves your scrollback alone.
+Run the first line again to update. The [setup guide](docs/setup.md) explains every step and fixes common problems.
 
-## Spotify login
-
-Search, your library and playlists use the Spotify Web API. Spotify Premium is required.
-
-1. Create an app at <https://developer.spotify.com/dashboard> with the redirect URI `http://127.0.0.1:8989/login`.
-2. Put `{"clientId":"..."}` in `~/.config/spozy/config.json`, or set `SPOZY_CLIENT_ID`.
-3. Run `bun run login`.
-
-Log in again after updating from an older version: adding to playlists needs new permissions.
+Just looking? `spozy --demo` runs with made-up music and needs no account.
+`spozy --mini` shows only the player and leaves your scrollback alone.
 
 ## Keys
 
@@ -65,22 +61,18 @@ Cover art needs a terminal with the Kitty graphics protocol, such as Ghostty or 
 
 ## Development
 
+You need [Bun](https://bun.com) 1.5 or newer.
+
 ```sh
+bun install
+bun run demo      # made-up music
+bun start         # your own Spotify
 bun test
 bun check
 bun test/e2e/shot.ts 120x34 --playing space   # print a screen as text
 ```
 
-## Soloist (no Spotifast needed)
+To release, set `version` in `package.json`, commit, then push a matching tag such as `v0.2.0`.
+GitHub runs the tests, builds each platform and publishes the release.
 
-spozy starts its own Soloist automatically using:
-
-- the Soloist binary Spotifast downloaded (`~/.local/state/spotifast/soloist/builds/<digest>/soloist`) or a `soloist` on `PATH`
-- the Soloist API key at `~/.config/spozy/soloist-key` (or `$SPOZY_SOLOIST_KEY`)
-- data dir `~/.local/share/soloist` (holds the stored Spotify session)
-
-If the data dir has no stored session yet, pair once:
-
-```sh
-~/.local/share/soloist/... # or run `bun run start-soloist` and choose "spozy" in the Spotify app
-```
+Built with [`@zaly/tui`](https://github.com/folke/zaly/tree/main/packages/tui). Not made by or connected to Spotify.

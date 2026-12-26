@@ -142,7 +142,7 @@ test("discovers endpoints from the data and Spotifast dirs", () => {
 })
 
 test("names a missing binary or key, and reports the exit code", async () => {
-  expect(spawnSoloist()).toEqual({ missing: expect.stringContaining("binary") })
+  expect(spawnSoloist()).toEqual({ missing: expect.stringContaining("not installed") })
   write(join(root, "bin", "soloist"), "#!/bin/sh\nexit 10\n")
   expect(spawnSoloist()).toEqual({ missing: expect.stringContaining("key") })
   process.env.SPOZY_SOLOIST_KEY = "test-key"

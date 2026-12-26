@@ -38,9 +38,9 @@ export type StartResult = SoloistProcess | { missing: string }
 /** Spawn Soloist detached with --ws, or say what is missing. */
 export function spawnSoloist(opts: StartOptions = {}): StartResult {
   const bin = soloistBinary()
-  if (!bin) return { missing: "no Soloist binary found (install one with Spotifast, or put `soloist` on PATH)" }
+  if (!bin) return { missing: "Soloist is not installed: run spozy setup" }
   const key = soloistKey()
-  if (!key) return { missing: "no Soloist API key (~/.config/spozy/soloist-key or $SPOZY_SOLOIST_KEY)" }
+  if (!key) return { missing: "no Soloist API key: run spozy setup" }
 
   const addr = opts.wsAddr ?? "127.0.0.1"
   const port = opts.wsPort ?? 9090

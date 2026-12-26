@@ -99,7 +99,7 @@ test("without permission the song plays alone and the toast says why", async () 
   expect(m.player.calls).toContain("activate")
   expect(m.player.calls).toContain("play spotify:track:100")
   expect(m.popups.toasts.at(-1)).toContain("and similar songs")
-  expect(m.popups.toasts.at(-1)).toContain("bun run login")
+  expect(m.popups.toasts.at(-1)).toContain("spozy login")
   m.stop()
 })
 

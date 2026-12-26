@@ -32,6 +32,8 @@ export function encodeKey(key: string): string {
 
 export type StartOptions = {
   entry?: string
+  /** Run this instead, such as a packed release. */
+  command?: string[]
   /** Reuse a demo dir, to check what survives a restart. */
   dir?: string
   kitty?: boolean
@@ -80,7 +82,7 @@ export async function start(cols: number, rows: number, flags: string[] = [], op
   }
 
   const started = performance.now()
-  const proc = Bun.spawn([process.execPath, opts.entry ?? DEMO_ENTRY, ...flags, `--dir=${dir}`, `--log=${log}`], {
+  const proc = Bun.spawn([...(opts.command ?? [process.execPath, opts.entry ?? DEMO_ENTRY]), ...flags, `--dir=${dir}`, `--log=${log}`], {
     terminal: pty,
     env,
     cwd: home,

@@ -11,7 +11,7 @@ test("a logged-out list says how to log in and retries on enter", async () => {
   const m = await mount({ before: ({ api }) => api.override.set("likedSongs", failure("login")) })
   await m.press(" ", "2")
   expect(m.text()).toContain("Not logged in to Spotify")
-  expect(m.text()).toContain("bun run login")
+  expect(m.text()).toContain("spozy login")
   m.api.override.delete("likedSongs")
   await m.press("enter")
   expect(m.text()).toContain("Song 1")
