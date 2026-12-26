@@ -231,7 +231,7 @@ export function openSearch(host: Host): void {
 
   function message(s: Style, width: number): string[] {
     if (failure?.login) {
-      return [line(width, ["Not logged in to Spotify.", s.warn]), line(width, ["Run `bun run login`, then search again.", s.comment])]
+      return [line(width, ["Not logged in to Spotify.", s.warn]), line(width, ["Run `spozy login`, then search again.", s.comment])]
     }
     if (failure) {
       return [line(width, ["Search failed.", s.error]), line(width, [failure.message, s.comment]), line(width, ["Press enter to try again.", s.comment])]

@@ -3,7 +3,7 @@ import type { ApiErrorKind } from "../contracts"
 
 export type Problem = { message: string; hint: string }
 
-const LOGIN = "run bun run login"
+const LOGIN = "run spozy login"
 
 export const kindOf = (error: unknown): ApiErrorKind | undefined =>
   (error as { kind?: ApiErrorKind } | undefined)?.kind
