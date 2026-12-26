@@ -1,27 +1,47 @@
 /**
  * Spotify Web API OAuth (Authorization Code + PKCE).
  *
- * Used only for search — playback goes through Soloist.
+ * Used for search, library and playlists; transport goes through Soloist.
  * Register an app at https://developer.spotify.com/dashboard with the
  * redirect URI http://127.0.0.1:8989/login, then set SPOZY_CLIENT_ID
  * (or write {"clientId": "..."} to ~/.config/spozy/config.json).
  */
 import { createHash, randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
 
 const AUTH_URL = "https://accounts.spotify.com/authorize"
 const TOKEN_URL = "https://accounts.spotify.com/api/token"
-const SCOPES = ["user-read-private", "playlist-read-private", "user-library-read"]
+export const SCOPES = [
+  "user-read-private",
+  "user-library-read",
+  "playlist-read-private",
+  // no endpoint requires it, but without it /me/playlists omits collaborative ones
+  "playlist-read-collaborative",
+  "playlist-modify-private",
+  "playlist-modify-public",
+  "user-read-playback-state",
+  "user-modify-playback-state",
+]
 
 export const REDIRECT_URI = "http://127.0.0.1:8989/login"
 const REDIRECT_PORT = 8989
+const TOKEN_TIMEOUT_MS = 15_000
+const LOGIN_TIMEOUT_MS = 5 * 60_000
 
 export type StoredToken = {
   access_token: string
   refresh_token?: string
   expires_at: number
+  /** Space-separated granted scopes; absent on tokens saved by older versions. */
+  scope?: string
+}
+
+/** Required scopes the token lacks. All of them when there is no token or no record. */
+export function missingScopes(token: StoredToken | undefined = loadToken()): string[] {
+  const granted = new Set(token?.scope?.split(" "))
+  return SCOPES.filter((scope) => !granted.has(scope))
 }
 
 export function configDir(): string {
@@ -62,58 +82,119 @@ export function loadToken(): StoredToken | undefined {
 function saveToken(token: StoredToken): void {
   const dir = stateDir()
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  writeFileSync(tokenPath(), JSON.stringify(token, null, 2), { mode: 0o600 })
+  const tmp = `${tokenPath()}.${process.pid}.tmp`
+  writeFileSync(tmp, JSON.stringify(token, null, 2), { mode: 0o600 })
+  renameSync(tmp, tokenPath())
 }
 
 export function isValid(token: StoredToken | undefined): boolean {
   return Boolean(token && token.access_token && token.expires_at > Date.now() + 30_000)
 }
 
-export async function refreshToken(token: StoredToken): Promise<StoredToken | undefined> {
-  const id = clientId()
-  if (!id || !token.refresh_token) return undefined
-  const body = new URLSearchParams({
-    grant_type: "refresh_token",
-    refresh_token: token.refresh_token,
-    client_id: id,
-  })
-  const res = await fetch(TOKEN_URL, {
+type TokenResponse = {
+  access_token: string
+  refresh_token?: string
+  expires_in: number
+  scope?: string
+}
+
+function requestToken(params: Record<string, string>, fetchFn: FetchLike): Promise<Response> {
+  return fetchFn(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
+    body: new URLSearchParams(params),
+    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
   })
-  if (!res.ok) return undefined
-  const data = (await res.json()) as {
-    access_token: string
-    refresh_token?: string
-    expires_in: number
-  }
-  const next: StoredToken = {
+}
+
+function storeResponse(data: TokenResponse, previous?: StoredToken): StoredToken {
+  const token: StoredToken = {
     access_token: data.access_token,
-    refresh_token: data.refresh_token ?? token.refresh_token,
+    refresh_token: data.refresh_token ?? previous?.refresh_token,
     expires_at: Date.now() + data.expires_in * 1000,
+    scope: data.scope ?? previous?.scope,
   }
-  saveToken(next)
-  return next
+  saveToken(token)
+  return token
+}
+
+export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
+
+let refreshing: Promise<StoredToken | undefined> | undefined
+
+/**
+ * Refresh the access token; concurrent callers share one request, because
+ * Spotify may rotate the refresh token. Resolves undefined when a new login
+ * is needed, rejects on network or server trouble (the token is still good).
+ */
+export function refreshToken(token: StoredToken, fetchFn: FetchLike = fetch): Promise<StoredToken | undefined> {
+  refreshing ??= doRefresh(token, fetchFn).finally(() => {
+    refreshing = undefined
+  })
+  return refreshing
+}
+
+async function doRefresh(token: StoredToken, fetchFn: FetchLike): Promise<StoredToken | undefined> {
+  const id = clientId()
+  if (!id || !token.refresh_token) return undefined
+  const res = await requestToken(
+    { grant_type: "refresh_token", refresh_token: token.refresh_token, client_id: id },
+    fetchFn,
+  )
+  if (res.status === 429 || res.status >= 500) throw new Error(`token refresh failed: ${res.status}`)
+  if (!res.ok) return undefined
+  return storeResponse((await res.json()) as TokenResponse, token)
 }
 
 /** Return a valid token, refreshing if needed. */
-export async function ensureToken(): Promise<StoredToken | undefined> {
+export async function ensureToken(fetchFn: FetchLike = fetch): Promise<StoredToken | undefined> {
   const token = loadToken()
   if (token && isValid(token)) return token
-  if (token?.refresh_token) return refreshToken(token)
+  if (token?.refresh_token) return refreshToken(token, fetchFn)
   return undefined
+}
+
+/** A token to replace one the API rejected with 401. */
+export async function renewToken(rejected: string, fetchFn: FetchLike = fetch): Promise<StoredToken | undefined> {
+  const token = loadToken()
+  if (!token) return undefined
+  // someone else already replaced it
+  if (token.access_token !== rejected && isValid(token)) return token
+  return refreshToken(token, fetchFn)
 }
 
 function base64url(buf: Buffer): string {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 
+export type LoginOptions = {
+  timeoutMs?: number
+  /** Listening port; the redirect URI itself does not change. For tests. */
+  port?: number
+  open?: (url: string, port: number) => void
+  fetch?: FetchLike
+}
+
+function openBrowser(url: string): void {
+  // `start` is a cmd builtin, and cmd treats a bare & as a command separator
+  const command =
+    process.platform === "darwin"
+      ? ["open", url]
+      : process.platform === "win32"
+        ? ["cmd", "/c", "start", "", url.replace(/&/g, "^&")]
+        : ["xdg-open", url]
+  try {
+    Bun.spawn(command, { stdout: "ignore", stderr: "ignore" })
+  } catch {
+    // no opener: the URL is printed for the user to copy
+  }
+}
+
 /**
  * Interactive PKCE login: opens the browser and waits for the redirect.
- * Returns the stored token, or undefined if the user aborts / times out.
+ * Returns the stored token, or undefined if the user declines or it times out.
  */
-export async function login(): Promise<StoredToken | undefined> {
+export async function login(opts: LoginOptions = {}): Promise<StoredToken | undefined> {
   const id = clientId()
   if (!id) throw new Error("no Spotify client id — set SPOZY_CLIENT_ID or ~/.config/spozy/config.json")
 
@@ -130,71 +211,62 @@ export async function login(): Promise<StoredToken | undefined> {
   url.searchParams.set("code_challenge", challenge)
   url.searchParams.set("state", state)
 
+  let finish!: (code: string | undefined) => void
+  const redirect = new Promise<string | undefined>((resolve) => {
+    finish = resolve
+  })
+
   const server = Bun.serve({
-    port: REDIRECT_PORT,
+    port: opts.port ?? REDIRECT_PORT,
     hostname: "127.0.0.1",
     fetch(req) {
       const reqUrl = new URL(req.url)
       if (reqUrl.pathname !== "/login") return new Response("not found", { status: 404 })
       const code = reqUrl.searchParams.get("code")
+      const error = reqUrl.searchParams.get("error")
       const gotState = reqUrl.searchParams.get("state")
-      if (!code) {
-        return new Response("login failed: no code", { status: 400 })
-      }
+      // A missing state is tolerated on purpose; PKCE still binds the code to us.
       if (gotState && gotState !== state) {
         return new Response("login failed: state mismatch", { status: 400 })
       }
+      if (!code) {
+        if (error) finish(undefined)
+        return new Response(`login failed: ${error ? "access not granted" : "no code"}`, { status: 400 })
+      }
       if (!gotState) console.error("[spozy] redirect had no state; continuing")
-      resolveCode(code)
+      finish(code)
       return new Response("spozy: login complete, you can close this tab.", {
         headers: { "content-type": "text/plain" },
       })
     },
   })
 
-  let resolveCode!: (code: string) => void
-  const codePromise = new Promise<string>((resolve) => {
-    resolveCode = resolve
-  })
-
-  // Open the browser (best effort).
+  let code: string | undefined
+  const timer = setTimeout(() => finish(undefined), opts.timeoutMs ?? LOGIN_TIMEOUT_MS)
   try {
-    const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open"
-    Bun.spawn([opener, url.toString()], { stdout: "ignore", stderr: "ignore" })
-  } catch {
-    // If no browser opener, the user can copy the URL from the error message.
+    console.error(`Open this URL to log in to Spotify:\n\n${url.toString()}\n`)
+    if (opts.open) opts.open(url.toString(), server.port!)
+    else openBrowser(url.toString())
+    code = await redirect
+  } finally {
+    clearTimeout(timer)
+    // not forced, so the browser still receives the reply
+    server.stop()
   }
+  if (!code) return undefined
 
-  console.error(`Open this URL to log in to Spotify:\n\n${url.toString()}\n`)
-
-  const code = await codePromise
-  server.stop(true)
-
-  const body = new URLSearchParams({
-    grant_type: "authorization_code",
-    code,
-    redirect_uri: REDIRECT_URI,
-    client_id: id,
-    code_verifier: verifier,
-  })
-  const res = await fetch(TOKEN_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  })
+  const res = await requestToken(
+    {
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: REDIRECT_URI,
+      client_id: id,
+      code_verifier: verifier,
+    },
+    opts.fetch ?? fetch,
+  )
   if (!res.ok) {
     throw new Error(`token exchange failed: ${res.status} ${await res.text()}`)
   }
-  const data = (await res.json()) as {
-    access_token: string
-    refresh_token?: string
-    expires_in: number
-  }
-  const token: StoredToken = {
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-    expires_at: Date.now() + data.expires_in * 1000,
-  }
-  saveToken(token)
-  return token
+  return storeResponse((await res.json()) as TokenResponse)
 }

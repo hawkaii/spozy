@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "theme": {
+      "default": "kanagawa-wave",
+      "description": "Built-in theme, a file in ~/.config/spozy/themes, \"terminal\" or \"album-art\".",
+      "type": "string",
+      "minLength": 1
+    },
+    "background": {
+      "default": "solid",
+      "type": "string",
+      "enum": [
+        "solid",
+        "transparent",
+        "album-art"
+      ]
+    },
+    "layout": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "panes": {
+          "default": [
+            "library",
+            "main",
+            "queue"
+          ],
+          "description": "Left to right. A pane left out is hidden.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "library",
+              "main",
+              "queue"
+            ]
+          }
+        },
+        "libraryWidth": {
+          "default": 28,
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 120
+        },
+        "queueWidth": {
+          "default": 32,
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 120
+        },
+        "player": {
+          "default": "bottom",
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "density": {
+          "default": "compact",
+          "type": "string",
+          "enum": [
+            "compact",
+            "roomy"
+          ]
+        },
+        "details": {
+          "default": true,
+          "type": "boolean"
+        }
+      }
+    },
+    "look": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "border": {
+          "default": "rounded",
+          "type": "string",
+          "enum": [
+            "rounded",
+            "single",
+            "double",
+            "heavy",
+            "none"
+          ]
+        },
+        "icons": {
+          "default": "unicode",
+          "type": "string",
+          "enum": [
+            "nerd",
+            "unicode",
+            "ascii"
+          ]
+        },
+        "progress": {
+          "default": "line",
+          "type": "string",
+          "enum": [
+            "line",
+            "block",
+            "dots"
+          ]
+        },
+        "artSize": {
+          "default": "medium",
+          "type": "string",
+          "enum": [
+            "small",
+            "medium",
+            "large",
+            "off"
+          ]
+        }
+      }
+    },
+    "motion": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "level": {
+          "default": "full",
+          "description": "Over SSH, unset means reduced.",
+          "type": "string",
+          "enum": [
+            "full",
+            "reduced",
+            "off"
+          ]
+        },
+        "speed": {
+          "default": 1,
+          "description": "2 is twice as fast.",
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
+        }
+      }
+    },
+    "visualizer": {
+      "default": false,
+      "type": "boolean"
+    },
+    "lyrics": {
+      "default": true,
+      "type": "boolean"
+    },
+    "leader": {
+      "default": "space",
+      "type": "string",
+      "minLength": 1
+    },
+    "leaderTimeoutMs": {
+      "default": 300,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "keys": {
+      "description": "Action id -> key or keys. An empty list turns the binding off.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ]
+      }
+    },
+    "$schema": {
+      "type": "string"
+    },
+    "clientId": {
+      "description": "Spotify application client id, used to log in.",
+      "type": "string"
+    }
+  }
+}
