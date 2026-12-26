@@ -1,86 +1,74 @@
 # spozy
 
-A terminal music player for [Spotify Soloist](https://developer.spotify.com/personal/documentation/soloist).
+A full-screen, keyboard-first music player for [Spotify Soloist](https://developer.spotify.com/documentation/soloist).
 
 Built with Bun and [`@zaly/tui`](https://github.com/folke/zaly/tree/main/packages/tui).
 
-## Status
-
-First functional version: search songs/artists/albums/playlists with the
-Spotify Web API and play them through a running Soloist daemon over its local
-WebSocket API, with now-playing and playback controls.
-
-## Run
-
-Start Soloist with the WebSocket API enabled:
-
-```sh
-soloist --device-name "Kitchen speaker" --api-key "$SOLOIST_API_KEY" --ws 127.0.0.1:9090
-```
-
-Then:
+## Try it
 
 ```sh
 bun install
-bun start
+bun run demo    # made-up music, no account needed
+bun start       # your own Spotify
 ```
 
-spozy discovers the endpoint from `ws.addr` / `ws.port` in the Soloist data
-directory (`~/.local/share/soloist`, or set `SOLOIST_DATA_DIR`).
+`bun start --mini` shows only the player and leaves your scrollback alone.
 
-## Spotify login (for search)
+## Spotify login
 
-Search uses the Spotify Web API. Register an app at
-<https://developer.spotify.com/dashboard> with the redirect URI
-`http://127.0.0.1:8989/login`, then either:
+Search, your library and playlists use the Spotify Web API. Spotify Premium is required.
 
-```sh
-export SPOZY_CLIENT_ID=your_client_id
-bun run src/login.ts
-```
+1. Create an app at <https://developer.spotify.com/dashboard> with the redirect URI `http://127.0.0.1:8989/login`.
+2. Put `{"clientId":"..."}` in `~/.config/spozy/config.json`, or set `SPOZY_CLIENT_ID`.
+3. Run `bun run login`.
 
-or write `{"clientId":"..."}` to `~/.config/spozy/config.json` and run
-`bun run src/login.ts`. The token is stored at `~/.local/state/spozy/token.json`.
+Log in again after updating from an older version: adding to playlists needs new permissions.
 
 ## Keys
 
-## Keys (vim-friendly)
+Press `?` for the full list, or `space` to see what can follow it.
 
-| Key        | Action                         |
-| ---------- | ------------------------------ |
-| `/`        | search                         |
-| `space` `p`| play / pause                   |
-| `n` / `N`  | next / previous track          |
-| `h` / `l`  | seek -5s / +5s                 |
-| `+` / `-`  | volume up / down               |
-| `s`        | shuffle                        |
-| `r`        | cycle repeat (off/context/track)|
-| `j` / `k`  | move down / up in results      |
-| `g g` / `G`| first / last result            |
-| `q`        | quit                           |
-| `enter`    | play the highlighted result    |
-| `esc`      | close search                   |
+| Key | Action |
+| --- | --- |
+| `enter` `a` `A` `v` | play, add to queue, add to playlist, mark |
+| `j` `k` `g g` `G` | move in lists |
+| `tab` `ctrl-o` | next pane, go back |
+| `o` | options for a song: view its album or artist, copy its link |
+| `P` | play the whole artist, album or playlist you opened |
+| `p` `n` `N` | pause, next, previous |
+| `h` `l` `+` `-` | seek, volume |
+| `s` `r` | shuffle, repeat |
+| `/` `:` `q` | search, commands, quit (the music keeps playing) |
+| `space` then `t` `s` `y` `Z` `o` | themes, settings, lyrics, zen mode, playing song options |
 
-## Configuration
+In search, `tab` and `shift-tab` filter by songs, artists, albums or playlists.
+`esc` moves from typing to the results, where the song keys work.
 
-`~/.config/spozy/config.json`:
+## Settings
+
+Change everything with `space` `s`. It is saved to `~/.config/spozy/config.json`:
 
 ```json
 {
-  "theme": "kanagawa-wave",
-  "keys": { "next": ["n"], "seekForward": ["l", "right"] }
+  "$schema": "https://raw.githubusercontent.com/hawkaii/spozy/main/schemas/config.schema.json",
+  "theme": "album-art",
+  "background": "transparent",
+  "layout": { "panes": ["library", "main", "queue"], "player": "bottom" },
+  "keys": { "song.queue": ["e"] }
 }
 ```
 
-Theme names are any bundled `@zaly/tui` theme (e.g. `tokyonight-moon`,
-`catppuccin-mocha`, `gruvbox-dark-medium`, `rose-pine`, `kanagawa-wave`).
-Cover art is cached under `~/.cache/spozy/covers/` and drawn with the Kitty
-Graphics Protocol when the terminal supports it (Ghostty, Kitty, WezTerm).
+The box above the queue shows the cover and details of the row you are on. Turn it off with `"layout": { "details": false }`.
 
-## Type check
+Your own themes go in `~/.config/spozy/themes/`. The font belongs to your terminal.
+Cover art needs a terminal with the Kitty graphics protocol, such as Ghostty or Kitty.
+
+## Development
 
 ```sh
+bun test
 bun check
+bun test/e2e/shot.ts 120x34 --playing space   # print a screen as text
 ```
 
 ## Soloist (no Spotifast needed)

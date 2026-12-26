@@ -1,4 +1,4 @@
-/** CLI: log in to the Spotify Web API (needed for search). */
+/** CLI: log in to the Spotify Web API (search, library, playlists). */
 import { clientId, login } from "./auth"
 
 if (!clientId()) {
@@ -11,5 +11,5 @@ if (!clientId()) {
 }
 
 const token = await login()
-console.log(token ? "Logged in." : "Login failed.")
+console.log(token ? "Logged in." : "Login declined or timed out.")
 process.exit(token ? 0 : 1)

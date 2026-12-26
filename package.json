@@ -1,20 +1,30 @@
 {
   "name": "spozy",
-  "module": "src/app.ts",
+  "version": "0.2.0",
+  "module": "src/main.ts",
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "bun run src/app.ts",
+    "start": "bun run src/main.ts",
+    "demo": "bun run src/main.ts --demo",
+    "test": "bun test",
     "typecheck": "bun check",
     "login": "bun run src/login.ts"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/culori": "^4.0.1",
+    "@xterm/headless": "^6.0.0"
   },
   "peerDependencies": {
     "typescript": "^7"
   },
   "dependencies": {
-    "@zaly/tui": "^0.15.0"
+    "@zaly/tui": "0.17.0",
+    "animejs": "^5.1.0",
+    "culori": "^4.0.2",
+    "node-vibrant": "^4.0.4",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   }
 }
