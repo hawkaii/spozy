@@ -53,10 +53,28 @@ export function openOptions(host: Host, media: Media, play?: () => void): void {
     ctx.toast("Link copied", "success")
   }
 
+  async function unpin(): Promise<void> {
+    panel.close()
+    const pins = ctx.settings.current().pins.filter((pin) => pin.uri !== media.uri)
+    try {
+      await ctx.settings.save({ pins })
+      ctx.toast(`Unpinned “${media.name}” from Home`, "success")
+    } catch (error) {
+      ctx.fail(error)
+    }
+  }
+
   function mainOptions(): Option[] {
     const { kind } = media
     const link = linkOf(media.uri)
     const share: Option[] = link ? [{ key: "c", label: "Copy link", run: () => void copy(link) }] : []
+    if (media.pinned) {
+      return [
+        { key: "p", label: "Play mix", run: () => (host.close("search"), void (play ? play() : ctx.playMedia(media))) },
+        { key: "x", label: "Unpin from Home", run: () => void unpin() },
+        ...share,
+      ]
+    }
     const artist: Option[] = artistsOf(media).length ? [{ key: "t", label: "View artist", run: viewArtist }] : []
     if (kind === "track" || kind === "episode") {
       const { albumUri } = media

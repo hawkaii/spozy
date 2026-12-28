@@ -39,6 +39,8 @@ export type ActionHandlers = {
   queuePlaying(): void | Promise<void>
   addPlayingToPlaylist(): void | Promise<void>
   playingOptions(): void
+  unpin(): void | Promise<void>
+  pinMix(): void
   playPage(): void | Promise<void>
   themes(): void
   settings(): void
@@ -74,6 +76,7 @@ export function defaultActions(on: ActionHandlers): SpozyAction[] {
     song("song.addToPlaylist", "Add to playlist", ["A"], () => on.addToPlaylist()),
     song("song.mark", "Mark", ["v"], () => on.mark()),
     song("song.options", "Options: view album, artist…", ["o"], () => on.options()),
+    song("home.unpin", "Unpin from Home", ["delete"], () => on.unpin()),
 
     list("list.down", "Move down", ["j", "down"], () => on.listMove(1)),
     list("list.up", "Move up", ["k", "up"], () => on.listMove(-1)),
@@ -95,6 +98,8 @@ export function defaultActions(on: ActionHandlers): SpozyAction[] {
     global("app.search", "Search", ["/"], () => on.search()),
     global("app.help", "Help", ["?"], () => on.help()),
     global("app.palette", "Commands", [":"], () => on.palette()),
+    // Palette only: no default key.
+    global("app.pinMix", "Pin a mix to Home", [], () => on.pinMix()),
     global("app.quit", "Quit", ["q"], () => on.quit()),
     global("pane.next", "Next pane", ["tab"], () => on.paneCycle(1)),
     global("pane.previous", "Previous pane", ["shift-tab"], () => on.paneCycle(-1)),

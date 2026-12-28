@@ -87,7 +87,15 @@ export function fakePlayer() {
 
 export type FakeApi = ReturnType<typeof fakeApi>
 
-export function fakeApi(data: { liked?: Media[]; playlists?: Media[]; tracks?: Record<string, Media[]>; size?: number } = {}) {
+export function fakeApi(data: {
+  liked?: Media[]
+  playlists?: Media[]
+  tracks?: Record<string, Media[]>
+  size?: number
+  recentlyPlayed?: Media[]
+  topTracks?: Media[]
+  topArtists?: Media[]
+} = {}) {
   const size = data.size ?? 50
   const calls: string[] = []
   /** Method name -> what it should do instead, once or for ever. */
@@ -124,6 +132,11 @@ export function fakeApi(data: { liked?: Media[]; playlists?: Media[]; tracks?: R
     playInContext: (o) => run("playInContext", `${o.contextUri} ${o.trackUri} ${o.deviceName}`, () => undefined),
     playContext: (o) => run("playContext", `${o.contextUri} ${o.deviceName}`, () => undefined),
     playTracks: (o) => run("playTracks", `${o.startUri} ${o.trackUris.length}`, () => undefined),
+    recentlyPlayed: () => run("recentlyPlayed", "", () => data.recentlyPlayed ?? tracks(401, 6)),
+    topTracks: () => run("topTracks", "", () => data.topTracks ?? [track(501), track(502), track(503)]),
+    topArtists: () => run("topArtists", "", () => data.topArtists ?? [
+      { kind: "artist" as const, uri: "spotify:artist:top1", name: "Top Artist", subtitle: "artist" },
+    ]),
   }
   return { api, calls, override }
 }
@@ -140,6 +153,7 @@ export function stubPopups() {
       playlistPicker: (songs) => void opened.push(`picker ${songs.map((s) => s.name).join(",")}`),
       options: (media) => void opened.push(`options ${media.name}`),
       help: () => void opened.push("help"),
+      pinMix: () => void opened.push("pinMix"),
       palette: () => void opened.push("palette"),
       settings: () => void opened.push("settings"),
       themes: () => void opened.push("themes"),
@@ -201,6 +215,7 @@ export async function mount(opts: MountOptions = {}) {
     api: api.api,
     settings,
     env,
+    homeScopesMissing: () => false,
     createPopups: popups.create,
     cacheCover: async () => undefined,
     getLyrics: async () => undefined,
@@ -259,6 +274,7 @@ export async function mount(opts: MountOptions = {}) {
 const BYTES: Record<string, string> = {
   enter: "\r", tab: "\t", "shift-tab": "\x1b[Z", esc: "\x1b", space: " ",
   "ctrl-o": "\x0f", "ctrl-d": "\x04", "ctrl-u": "\x15", "ctrl-c": "\x03",
+  delete: "\x1b[3~",
 }
 
 /** Make `name` hang until the returned function is called. */

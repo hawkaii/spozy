@@ -304,3 +304,38 @@ describe("writing", () => {
     expect(calls).toHaveLength(0)
   })
 })
+
+describe("home", () => {
+  test("recently played asks for 50 and maps tracks, keeping repeats", async () => {
+    const { api, calls } = setup((call) => {
+      if (call.url.pathname === "/v1/me/player/recently-played") {
+        return json({ items: [{ track: track(1) }, null, { track: track(1) }, { track: null }, { track: track(2) }] })
+      }
+      return json({})
+    })
+    const items = await api.recentlyPlayed()
+    expect(calls[0]!.url.searchParams.get("limit")).toBe("50")
+    expect(items.map((m) => m.uri)).toEqual(["spotify:track:t1", "spotify:track:t1", "spotify:track:t2"])
+  })
+
+  test("top tracks and artists use the short term range with limit 5", async () => {
+    const { api, calls } = setup((call) => {
+      if (call.url.pathname === "/v1/me/top/tracks") return json({ items: [track(1), null, track(2)] })
+      return json({ items: [{ uri: "spotify:artist:a1", name: "A", images: [{ url: "p", width: 300 }] }, null] })
+    })
+    const tracks = await api.topTracks()
+    const artists = await api.topArtists()
+    expect(tracks.map((m) => m.name)).toEqual(["Song 1", "Song 2"])
+    expect(artists.map((m) => [m.kind, m.name, m.coverUrl])).toEqual([["artist", "A", "p"]])
+    for (const call of calls) {
+      expect(call.url.searchParams.get("time_range")).toBe("short_term")
+      expect(call.url.searchParams.get("limit")).toBe("5")
+    }
+  })
+
+  test("missing permission surfaces as a permission error", async () => {
+    const { api } = setup(() => fail(403))
+    expect((await failure(api.topTracks())).kind).toBe("permission")
+    expect((await failure(api.recentlyPlayed())).kind).toBe("permission")
+  })
+})

@@ -30,7 +30,8 @@ const queuePane = (screen: string) =>
 const queued = (name: string) => (screen: string) => new RegExp(`Queued *\\n[^\\n]*${name}`).test(queuePane(screen))
 
 async function openLiked(app: App): Promise<void> {
-  await app.press("enter")
+  // Home's first row is its own recommendation now, so open Liked Songs by view.
+  await app.press("space", "2")
   await app.waitFor("╭─ Liked Songs")
   await app.waitFor("213 songs")
 }
@@ -105,7 +106,8 @@ describe.concurrent("spozy demo", () => {
     "opens a playlist and goes back",
     () =>
       withApp(async (app) => {
-        await app.press("j", "enter")
+        // The library pane's second row is the Morning Kettle playlist.
+        await app.press("space", "h", "j", "enter")
         await app.waitFor("╭─ Morning Kettle")
         await app.waitFor("12 songs")
         await app.press("ctrl-o")

@@ -182,6 +182,29 @@
         ]
       }
     },
+    "pins": {
+      "default": [],
+      "description": "Mixes pinned to Home: paste a Spotify playlist link once, then play it from Home.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "uri": {
+            "type": "string",
+            "pattern": "^spotify:playlist:[A-Za-z0-9]+$"
+          }
+        },
+        "required": [
+          "name",
+          "uri"
+        ]
+      }
+    },
     "$schema": {
       "type": "string"
     },

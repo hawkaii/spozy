@@ -45,6 +45,13 @@ export function createScreen(opts: ScreenOptions) {
   )
   let cells = 0
   const disposers: (() => void)[] = [offResize]
+  // Home shows a playlists section only when the Library pane is not on screen.
+  disposers.push(
+    effect(() => {
+      const shown = layout().panes.some((pane) => pane.name === "library")
+      untrack(() => model.setLibraryVisible(shown))
+    }),
+  )
 
   const barContext = (style: BarContext["style"]): BarContext => ({
     player: model.player,

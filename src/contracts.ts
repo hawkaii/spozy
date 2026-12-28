@@ -34,6 +34,8 @@ export type Media = {
   coverUrl?: string
   /** Playlists: whether the user may add songs. */
   editable?: boolean
+  /** A mix pinned to Home: plays straight from its link, since Spotify lists no songs. */
+  pinned?: boolean
 }
 
 export type QueueEntry = {
@@ -122,6 +124,12 @@ export interface SpotifyApi {
   playContext(opts: { contextUri: string; deviceName: string }): Promise<void>
   /** Play a plain list of songs, for Liked Songs and marked songs, starting at `startUri`. */
   playTracks(opts: { trackUris: string[]; startUri?: string; deviceName: string }): Promise<void>
+  /** Recently played songs, newest first; the same song may appear more than once. */
+  recentlyPlayed(): Promise<Media[]>
+  /** Top songs over about the last four weeks. */
+  topTracks(): Promise<Media[]>
+  /** Top artists over about the last four weeks. */
+  topArtists(): Promise<Media[]>
 }
 
 // -- config -----------------------------------------------------------------
@@ -155,7 +163,12 @@ export type Settings = {
   leaderTimeoutMs: number
   /** Action id -> keys. An empty list turns the binding off. */
   keys: Record<string, string[]>
+  /** Mixes pinned to Home, in the order shown. */
+  pins: Pin[]
 }
+
+/** A mix pinned to Home by its link. Spotify lists no songs for it, so spozy only plays it. */
+export type Pin = { name: string; uri: string }
 
 export type SettingsIssue = { path: string; message: string }
 

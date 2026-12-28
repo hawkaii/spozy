@@ -12,6 +12,11 @@ export type Library = {
   byUri: Map<string, Media>
   /** Tracks of an album or playlist. */
   tracksOf(uri: string): Media[] | undefined
+  /** Invented recent plays, newest first; one song is repeated to exercise de-dupe. */
+  recentlyPlayed(): Media[]
+  /** Invented top songs and artists for the last four weeks. */
+  topTracks(): Media[]
+  topArtists(): Media[]
 }
 
 export const BIG_PLAYLIST = "spotify:playlist:everything"
@@ -117,12 +122,20 @@ export function createLibrary(coverDir: string): Library {
     byUri.set(m.uri, m)
   }
 
+  // Home: a short, fixed history with one repeat so the de-dupe is visible in the demo.
+  const recent = [all[16]!, all[15]!, all[13]!, all[16]!, all[12]!, all[10]!, all[8]!, all[5]!, all[3]!]
+  const tops = [all[15]!, all[3]!, all[18]!, all[7]!, all[22]!]
+  const topArtists = [artists[0]!, artists[3]!, artists[2]!, artists[1]!, artists[5]!]
+
   return {
     albums,
     artists,
     playlists,
     liked,
     byUri,
+    recentlyPlayed: () => recent,
+    topTracks: () => tops,
+    topArtists: () => topArtists,
     tracksOf(uri) {
       if (uri === LIKED_CONTEXT) return liked
       return (
