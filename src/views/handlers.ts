@@ -3,6 +3,7 @@ import type { ActionHandlers, Direction, Step } from "../actions/defaults"
 import type { Media, PaneName, Settings } from "../contracts"
 import type { AppContext, Popups } from "./context"
 import { MAIN_MIN } from "./layout"
+import { problem } from "./problems"
 import type { MediaActions } from "./media"
 import type { Model } from "./model"
 
@@ -33,14 +34,12 @@ export function createHandlers(opts: HandlerOptions): ActionHandlers {
 
   function play(): void | Promise<void> {
     if (onLyrics()) return
+    if (pane() === "main" && model.page().view.type === "home") return playHome()
     const current = list()
-    if (current === model.home) {
-      if (model.homeFailed() || (current.loaded && !current.items.length)) return void model.refreshHome()
-      if (current.items.length && !current.loaded) return
-    } else if (current.error) return void current.load()
+    if (current.error) return void current.load()
     const item = current.current
     if (!item) {
-      if (current.loaded && current !== model.home) void current.reload()
+      if (current.loaded) void current.reload()
       return
     }
     if (pane() === "queue") return playHere(item)
@@ -53,10 +52,48 @@ export function createHandlers(opts: HandlerOptions): ActionHandlers {
     return playHere(item)
   }
 
+  /** On Home: a heading opens or closes its section, a row plays or opens. */
+  function playHome(): void | Promise<void> {
+    const home = model.home
+    if (home.error || (!home.sections.length && home.loaded)) return void model.refreshHome()
+    if (!home.sections.length) return
+    const heading = home.heading
+    if (heading) {
+      home.toggle(heading.key)
+      model.changed()
+      return
+    }
+    const item = home.current
+    if (!item) return
+    if (item.resumeMs !== undefined) return resumeSong(item)
+    return playHere(item)
+  }
+
+  /** Continue playing: the song resumes inside its playlist or album at the saved position. */
+  async function resumeSong(item: Media): Promise<void> {
+    if (!media.connected()) return
+    const context = item.resumeIn
+    const deviceName = player.state.deviceName() || "spozy"
+    const positionMs = item.resumeMs
+    const inside = context && (context.kind === "album" || context.kind === "playlist")
+    const start = () =>
+      inside
+        ? ctx.api.playInContext({ contextUri: context.uri, trackUri: item.uri, deviceName, positionMs })
+        : ctx.api.playTracks({ trackUris: [item.uri], deviceName, positionMs })
+    try {
+      await start()
+      ctx.toast(`Continuing “${item.name}”`, "success")
+    } catch (error) {
+      const { message, hint } = problem(error)
+      ctx.player.play(item.uri)
+      ctx.toast(`Continuing “${item.name}”. ${message}. ${hint}`, "info")
+    }
+  }
+
   /** Play it within the page it is listed on, so the page carries on after it. */
   function playHere(item: Media): Promise<void> {
     const current = list()
-    if (current === model.home && item.pinned) {
+    if (pane() === "main" && model.page().view.type === "home" && item.pinned) {
       // A pinned mix has no song list to open: its link plays straight through Soloist.
       if (!media.connected()) return Promise.resolve()
       ctx.player.play(item.uri)
@@ -155,7 +192,11 @@ export function createHandlers(opts: HandlerOptions): ActionHandlers {
       if (item) popups().options(item, onLyrics() ? undefined : () => void playHere(item))
     },
     listMove: (step: Step) => move(step),
-    listEdge: (edge) => (onLyrics() ? move(edge === "top" ? -1e9 : 1e9) : list().to(edge === "top" ? 0 : list().items.length - 1)),
+    listEdge: (edge) => {
+      if (onLyrics()) return move(edge === "top" ? -1e9 : 1e9)
+      if (pane() === "main" && model.page().view.type === "home") return model.home.to(edge === "top" ? 0 : model.home.length - 1)
+      list().to(edge === "top" ? 0 : list().items.length - 1)
+    },
     listHalfPage: (step: Step) => move(step * Math.max(1, Math.floor(list().want / 2) || HALF_PAGE)),
 
     toggle: playback(() => {

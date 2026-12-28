@@ -99,14 +99,13 @@ test("a popup over the cover hides it, and closing brings it back", async () => 
   expect(sorted(await pictures())).toEqual(rest)
 }, 15_000)
 
-test("resizing keeps one cover, in its new place", async () => {
+test("resizing keeps the cover, in its new place", async () => {
   const { app, cover } = await open(120, 34)
   await app.resize(120, 30)
   await Bun.sleep(500)
   const now = await floatingPictures(app.output(), 120, 34)
-  // The player cover stays at the bottom left, four rows up; the details cover stays up top once.
-  expect(now.filter((p) => p.width === 8 && p.height === 4)).toEqual([{ ...cover, row: cover.row - 4 }])
-  expect(now.filter((p) => p.width !== 8)).toHaveLength(1)
+  // The player cover stays at the bottom left, four rows up. Home's cursor is on a heading, so no cover for it.
+  expect(now).toEqual([{ ...cover, row: cover.row - 4 }])
 }, 15_000)
 
 test.each([

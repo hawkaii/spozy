@@ -4,13 +4,14 @@ import type { Lyrics, Media, PaneName, Settings } from "../contracts"
 import type { IconName } from "./context"
 import { frame, innerSize } from "./chrome"
 import { DETAIL_ROWS, type Layout } from "./layout"
+import { GLIMPSE_ROWS, type SectionList } from "./home"
 import type { List } from "./list"
 import type { Model } from "./model"
 import { pageTitle, type Page } from "./pages"
 import { problem } from "./problems"
 import { drawList, iconFor } from "./rows"
 import { connectionStatus } from "./status"
-import { centre, padStart, time, truncate, width, wrap } from "./text"
+import { centre, column, pad, padStart, time, truncate, width, wrap } from "./text"
 
 export type PaneContext = {
   model: Model
@@ -115,17 +116,46 @@ function home(ctx: PaneContext, size: Size): string[] {
   const needsLogin = model.homeNeedsLogin()
   let body: string[]
   if (list.error) body = failed(ctx, { width: size.width, height }, list.error)
-  else if (!list.items.length && (model.homeLoading() || !list.loaded)) body = loading(ctx, { width: size.width, height })
-  else if (!list.items.length) {
+  else if (!list.sections.length && (model.homeLoading() || !list.loaded)) body = loading(ctx, { width: size.width, height })
+  else if (!list.sections.length) {
     body = needsLogin
       ? wrap("Run spozy login to see what you have been playing", size.width).map((l) => style.muted(l))
       : notice(ctx, { width: size.width, height }, "Nothing here yet", "Play songs in Spotify and they show up here")
   } else {
-    const rows = songs(ctx, list, { width: size.width, height: needsLogin ? Math.max(1, height - 2) : height }, "main")
+    const rows = homeRows(ctx, list, { width: size.width, height: needsLogin ? Math.max(1, height - 2) : height })
     body = needsLogin ? [...rows, "", ...wrap("Run spozy login to see what you have been playing", size.width).map((l) => style.muted(l))] : rows
   }
   const filler = Array<string>(Math.max(0, size.height - top.length - body.length - 1)).fill("")
   return [...top, ...body, ...filler, style.muted(hint)]
+}
+
+/** Home's headings and the rows of its open section. */
+function homeRows(ctx: PaneContext, list: SectionList, size: Size): string[] {
+  const { style, icons } = ctx
+  const focused = ctx.focused === "main"
+  const playing = ctx.model.player.state.track()?.uri
+  const paused = ctx.model.player.state.status() === "paused"
+  return list.window(size.height).map((row) => {
+    if (row.kind === "heading") {
+      const mark = row.selected ? (focused ? style.primary("▌") : style.muted("›")) : " "
+      const arrow = row.open ? "▾" : "▸"
+      const text = truncate(row.text, Math.max(0, size.width - 3))
+      const line = `${mark} ${arrow} ${row.open ? style.primary.bold(text) : style.muted.bold(text)}`
+      return row.selected && focused ? style.selection(line) : line
+    }
+    const media = list.items[row.index]!
+    const marked = list.marks.has(media.uri)
+    const pointer = row.selected ? (focused ? style.primary("▌") : style.muted("›")) : " "
+    const icon = marked
+      ? style.success(icons.marked)
+      : media.uri === playing
+        ? style.accent(paused ? icons.paused : icons.playing)
+        : style.muted(iconFor(media, icons))
+    const name = column(media.name, Math.floor((size.width - 5) * 0.6))
+    const room = Math.max(0, size.width - 5 - width(name))
+    const line = `${pointer}  ${pad(icon, 2)}${name} ${style.muted(column(media.subtitle, room))}`
+    return row.selected && focused ? style.selection(line) : line
+  })
 }
 
 function subtitle(page: Page): string {
@@ -231,6 +261,15 @@ function facts(media: Media): string[] {
 
 /** The highlighted row, large. The picture itself is drawn by its own layer. */
 function details(ctx: PaneContext, size: Size, artHeight: number): string[] {
+  const section = ctx.model.glimpse()
+  if (section) {
+    // A heading on Home: the first few rows of what it would open. No art, so the whole box is text.
+    const [title = "", ...rest] = glimpseLines(section.title, section.items, ctx.icons)
+    return [
+      ctx.style.bold(truncate(title, size.width)),
+      ...rest.map((line) => ctx.style.muted(truncate(line, size.width))),
+    ].slice(0, Math.max(1, size.height))
+  }
   const media = ctx.model.hovered()
   const top = Array<string>(artHeight ? artHeight + 1 : 0).fill("")
   if (artHeight && media && !media.coverUrl) {
@@ -246,6 +285,13 @@ function details(ctx: PaneContext, size: Size, artHeight: number): string[] {
     ...rest.map((l) => ctx.style.muted(truncate(l, size.width))),
   ]
   return [...top, ...text.slice(0, DETAIL_ROWS).map((l) => centre(l, size.width))]
+}
+
+/** The heading and its first few rows, as text lines: `icon name`, then `+N more`. */
+export function glimpseLines(title: string, items: readonly Media[], icons: Record<IconName, string>): string[] {
+  const shown = items.slice(0, GLIMPSE_ROWS).map((media) => `${iconFor(media, icons)} ${media.name}`)
+  const more = items.length - Math.min(items.length, GLIMPSE_ROWS)
+  return [title, ...shown, ...(more > 0 ? [`+${more} more`] : [])]
 }
 
 export function drawPanes(ctx: PaneContext, layout: Layout): string[] {

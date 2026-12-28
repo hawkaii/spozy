@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createSettings } from "../../src/config/settings"
+import { createHistory } from "../../src/core/history"
 import type { ConnectionState, DeepPartial, Media, Page, Player, PlayerState, QueueEntry, RepeatMode, Settings, SpotifyApi } from "../../src/contracts"
 import { createApp, type AppDeps } from "../../src/views/app"
 import type { AppContext, Popups } from "../../src/views/context"
@@ -216,6 +217,7 @@ export async function mount(opts: MountOptions = {}) {
     settings,
     env,
     homeScopesMissing: () => false,
+    history: createHistory(join(dir, "state")),
     createPopups: popups.create,
     cacheCover: async () => undefined,
     getLyrics: async () => undefined,
@@ -255,6 +257,7 @@ export async function mount(opts: MountOptions = {}) {
   await settle()
   return {
     app,
+    width: () => cols,
     ctx: app.ctx,
     player,
     api,

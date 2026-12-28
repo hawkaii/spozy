@@ -106,15 +106,16 @@ export function createFakeApi(library: Library, soloist: FakeSoloist, opts: Fake
       target.tracks.push(...trackUris.flatMap((uri) => library.byUri.get(uri) ?? []))
       opts.record?.({ api: "addToPlaylist", playlist: target.media.name, uris: trackUris })
     },
-    async playInContext({ contextUri, trackUri, deviceName }) {
+    async playInContext({ contextUri, trackUri, deviceName, positionMs }) {
       await call()
       if (contextUri === LIKED_CONTEXT) throw new ApiError("other", `Spotify cannot start at a song inside ${contextUri}`)
       checkDevice()
-      opts.record?.({ api: "playInContext", contextUri, trackUri, deviceName })
+      opts.record?.({ api: "playInContext", contextUri, trackUri, deviceName, positionMs })
       const tracks = library.tracksOf(contextUri)
       if (!tracks || !soloist.playback.playList(contextUri, tracks, trackUri)) {
         throw new ApiError("not-found", "that song is not there")
       }
+      if (positionMs) soloist.playback.seek(positionMs)
     },
     async playContext({ contextUri, deviceName }) {
       await call()
@@ -136,16 +137,17 @@ export function createFakeApi(library: Library, soloist: FakeSoloist, opts: Fake
       await call()
       return library.topArtists()
     },
-    async playTracks({ trackUris, startUri, deviceName }) {
+    async playTracks({ trackUris, startUri, deviceName, positionMs }) {
       await call()
       checkDevice()
-      opts.record?.({ api: "playTracks", count: trackUris.length, startUri, deviceName })
+      opts.record?.({ api: "playTracks", count: trackUris.length, startUri, deviceName, positionMs })
       // like the real client: the list it sends begins at the chosen song
       const from = Math.max(0, startUri ? trackUris.indexOf(startUri) : 0)
       const tracks = trackUris.slice(from, from + 100).flatMap((uri) => library.byUri.get(uri) ?? [])
       if (!soloist.playback.playList(undefined, tracks, startUri)) {
         throw new ApiError("other", "there are no songs to play")
       }
+      if (positionMs) soloist.playback.seek(positionMs)
     },
   }
 }

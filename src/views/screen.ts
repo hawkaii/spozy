@@ -265,11 +265,11 @@ export function createScreen(opts: ScreenOptions) {
       if (!at || !artistHeader(at.inner, settings.current()).photo) return undefined
       return { x: at.x, y: at.y, ...PHOTO, url: page.media?.coverUrl }
     }),
-    // The cover of the highlighted row.
+    // The cover of the highlighted row. A heading on Home shows a glimpse instead.
     pictureLayer(() => {
       const { details } = layout()
       const at = details?.artHeight ? corner("queue") : undefined
-      if (!at || !details) return undefined
+      if (!at || !details || model.glimpse()) return undefined
       const { artWidth: width, artHeight: height } = details
       return { x: at.x + Math.floor((at.inner.width - width) / 2), y: at.y, width, height, url: model.hovered()?.coverUrl }
     }),

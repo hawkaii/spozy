@@ -1,9 +1,9 @@
 /** Everything the views draw from. Mutate, then call `changed()`. */
 import { signal } from "@zaly/tui"
-import type { Media, PaneName, Player, QueueEntry, Settings, SpotifyApi } from "../contracts"
+import type { Media, PaneName, Player, QueueEntry, Resume, Settings, SpotifyApi } from "../contracts"
 import type { MainView } from "./context"
-import { jumpBack, LIKED, pinMedia, SECTION_ROWS, uniqueSongs } from "./home"
-import { List, type Heading } from "./list"
+import { continueRows, jumpBack, LIKED, pinMedia, SECTION_ROWS, SectionList, uniqueSongs, type Section } from "./home"
+import { List } from "./list"
 import { createPage, sameView, type Page } from "./pages"
 import { kindOf } from "./problems"
 import { LIKED_URI } from "./rows"
@@ -20,6 +20,13 @@ export type ModelOptions = {
   settings?: () => Settings
   /** True when the stored login lacks the permissions the Home sections need. */
   scopesMissing?: () => boolean
+  /** Where Continue playing and recently played playlists are kept between runs. */
+  history?: {
+    resume(): Resume | undefined
+    saveResume(value: Resume | undefined): void
+    recent(): Media[]
+    saveRecent(list: readonly Media[]): void
+  }
 }
 
 export function createModel(player: Player, api: SpotifyApi, opts: ModelOptions = {}) {
@@ -30,45 +37,68 @@ export function createModel(player: Player, api: SpotifyApi, opts: ModelOptions 
   const zoom = signal(false)
   const zen = signal(false)
 
-  const home: List = new List(changed)
+  const home = new SectionList(changed)
   // What the sections are built from; each may stay empty if its request failed.
   let recent: Media[] = []
   let topTracks: Media[] = []
   let topArtists: Media[] = []
   let playlists: Media[] = []
+  let likedTotal: number | undefined
   let needsLogin = false
   let homeRun = 0
   let homeLoading = false
+  let recentContexts: Media[] = []
+  let resume: Resume | undefined
 
   // True while the Library pane is on screen; Home shows playlists only without it.
   let libraryOnScreen = true
 
-  function sections(): { title: string; items: Media[] }[] {
+  function sections(): Section[] {
     const pins = (opts.settings?.().pins ?? []).map(pinMedia)
     return [
-      { title: "Jump back in", items: jumpBack(recent, SECTION_ROWS) },
-      { title: "Made for you", items: pins },
-      { title: "Recently played", items: uniqueSongs(recent, SECTION_ROWS) },
-      { title: "On repeat this month", items: uniqueSongs(topTracks, SECTION_ROWS) },
-      { title: "Your top artists", items: topArtists.slice(0, SECTION_ROWS) },
-      ...(libraryOnScreen ? [] : [{ title: "Your playlists", items: playlists.slice(0, SECTION_ROWS) }]),
+      { key: "continue", title: "Continue playing", items: continueRows(resume) },
+      { key: "recent-playlists", title: "Recently played playlists", items: recentContexts },
+      { key: "liked", title: "Liked Songs", items: [LIKED] },
+      { key: "jump-back", title: "Jump back in", items: jumpBack(recent, SECTION_ROWS) },
+      { key: "recent", title: "Recently played", items: uniqueSongs(recent, SECTION_ROWS) },
+      { key: "repeat", title: "On repeat this month", items: uniqueSongs(topTracks, SECTION_ROWS) },
+      { key: "artists", title: "Your top artists", items: topArtists.slice(0, SECTION_ROWS) },
+      { key: "pins", title: "Made for you", items: pins },
+      ...(libraryOnScreen ? [] : [{ key: "playlists", title: "Your playlists", items: playlists.slice(0, SECTION_ROWS) }]),
     ].filter((section) => section.items.length > 0)
   }
 
-  /** Rebuild the list from the loaded sections, keeping the row the user is on. */
+  /** Rebuild the headings from the loaded sections, keeping the cursor where it was. */
   function rebuildHome(keepCursor: boolean): void {
-    const at = keepCursor ? home.current?.uri : undefined
-    const items: Media[] = []
-    const headings: Heading[] = []
-    for (const { title, items: rows } of sections()) {
-      headings.push({ at: items.length, text: title })
-      items.push(...rows)
-    }
-    home.items = items
-    home.headings = headings
-    const found = at === undefined ? -1 : items.findIndex((m) => m.uri === at)
-    home.cursor = Math.max(0, Math.min(found >= 0 ? found : keepCursor ? home.cursor : 0, items.length - 1))
+    home.setSections(sections(), keepCursor)
     changed()
+  }
+
+  /** Soloist reports the playlist or album being played: remember it, newest first. */
+  function recordContext(context: Media | undefined): void {
+    if (!context?.uri) return
+    const kind = context.kind
+    if (kind !== "playlist" && kind !== "album") return
+    // Liked Songs has its own heading.
+    if (context.uri.includes(":collection")) return
+    if (recentContexts[0]?.uri === context.uri) return
+    recentContexts = [context, ...recentContexts.filter((m) => m.uri !== context.uri)].slice(0, 5)
+    opts.history?.saveRecent(recentContexts)
+    if (page().view.type === "home") rebuildHome(true)
+  }
+
+  /** Save where playback was left, so Home can offer to continue it later. */
+  function recordResume(): void {
+    if (!opts.history) return
+    const track = player.state.track()
+    if (!track) return
+    const context = player.state.context()
+    const before = `${resume?.track.uri ?? ""}|${resume?.context?.uri ?? ""}`
+    resume = { track, positionMs: Math.round(player.state.positionMs()), ...(context ? { context } : {}) }
+    opts.history.saveResume(resume)
+    // Only a different song or source changes the rows; a moving position does not.
+    const after = `${resume.track.uri}|${resume.context?.uri ?? ""}`
+    if (before !== after && page().view.type === "home") rebuildHome(true)
   }
 
   /**
@@ -99,13 +129,15 @@ export function createModel(player: Player, api: SpotifyApi, opts: ModelOptions 
     topArtists = value(artistsResult)
     playlists =
       listsResult.status === "fulfilled" ? listsResult.value.items.filter((m) => m.uri !== LIKED_URI) : []
+    if (listsResult.status === "fulfilled") likedTotal = listsResult.value.total
     needsLogin = missing || errors.some((error) => kindOf(error) === "permission")
     homeLoading = false
     home.loading = false
     home.loaded = true
     rebuildHome(true)
-    // Nothing at all, and not because of a permission: the error stands in for the list.
-    if (!home.items.length && !needsLogin && errors.length) home.error = errors[0]
+    // Nothing came from Spotify at all, and not because of a permission: the error stands in.
+    const nothingRemote = !recent.length && !topTracks.length && !topArtists.length && !playlists.length
+    if (nothingRemote && !needsLogin && errors.length) home.error = errors[0]
     changed()
   }
 
@@ -119,9 +151,13 @@ export function createModel(player: Player, api: SpotifyApi, opts: ModelOptions 
   const queue = new List(changed)
   let entries: QueueEntry[] = []
 
-  const first: Page = { view: { type: "home" }, list: home, scroll: 0 }
+  const first: Page = { view: { type: "home" }, list: home as unknown as List, scroll: 0 }
   const stack: Page[] = [first]
   const page = () => stack[stack.length - 1]!
+
+  recentContexts = opts.history?.recent() ?? []
+  resume = opts.history?.resume()
+  home.setSections(sections(), false)
 
   function open(next: MainView): void {
     if (!sameView(page().view, next)) {
@@ -144,7 +180,7 @@ export function createModel(player: Player, api: SpotifyApi, opts: ModelOptions 
   function setLibraryVisible(on: boolean): void {
     if (libraryOnScreen === on) return
     libraryOnScreen = on
-    rebuildHome(true)
+    if (page().view.type === "home") rebuildHome(true)
   }
 
   /** Songs the user queued come first, then the rest of what is playing. */
@@ -181,6 +217,10 @@ export function createModel(player: Player, api: SpotifyApi, opts: ModelOptions 
     zoom,
     zen,
     home,
+    recordContext,
+    recordResume,
+      /** The heading the Details box shows a glimpse of, when Home is focused on one. */
+    glimpse: () => (pane.get() === "main" && page().view.type === "home" ? home.heading : undefined),
     refreshHome,
     /** Settings changed the pins: redraw Home without asking Spotify again. */
     homeSettingsChanged: () => rebuildHome(true),
