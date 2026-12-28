@@ -34,11 +34,13 @@ export function createHandlers(opts: HandlerOptions): ActionHandlers {
   function play(): void | Promise<void> {
     if (onLyrics()) return
     const current = list()
-    const source = current === model.home ? model.library : current
-    if (source.error) return void source.load()
+    if (current === model.home) {
+      if (model.homeFailed() || (current.loaded && !current.items.length)) return void model.refreshHome()
+      if (current.items.length && !current.loaded) return
+    } else if (current.error) return void current.load()
     const item = current.current
     if (!item) {
-      if (current.loaded) void current.reload()
+      if (current.loaded && current !== model.home) void current.reload()
       return
     }
     if (pane() === "queue") return playHere(item)
@@ -54,6 +56,13 @@ export function createHandlers(opts: HandlerOptions): ActionHandlers {
   /** Play it within the page it is listed on, so the page carries on after it. */
   function playHere(item: Media): Promise<void> {
     const current = list()
+    if (current === model.home && item.pinned) {
+      // A pinned mix has no song list to open: its link plays straight through Soloist.
+      if (!media.connected()) return Promise.resolve()
+      ctx.player.play(item.uri)
+      ctx.toast(`Playing “${item.name}”. Spotify shares no songs for a mix, so it plays from its link`, "info")
+      return Promise.resolve()
+    }
     if (pane() === "queue") {
       const entry = model.queueEntry(current.items.indexOf(item))
       return media.playMedia(item, { context: entry?.source === "context" ? player.state.context() : undefined })
@@ -118,6 +127,19 @@ export function createHandlers(opts: HandlerOptions): ActionHandlers {
       return model.changed()
     }
     list().move(step)
+  }
+
+  /** Take the pinned mix at the cursor off Home. */
+  async function unpin(): Promise<void> {
+    const item = list().current
+    if (!item?.pinned) return
+    const pins = settings.current().pins.filter((pin) => pin.uri !== item.uri)
+    try {
+      await settings.save({ pins })
+      ctx.toast(`Unpinned “${item.name}” from Home`, "success")
+    } catch (error) {
+      ctx.fail(error)
+    }
   }
 
   return {
@@ -194,6 +216,8 @@ export function createHandlers(opts: HandlerOptions): ActionHandlers {
       if ("media" in view) return media.playAll(loaded ?? view.media)
       ctx.toast("Open an artist, album or playlist first", "info")
     },
+    unpin,
+    pinMix: () => popups().pinMix(),
     themes: () => popups().themes(),
     settings: () => popups().settings(),
     lyrics() {

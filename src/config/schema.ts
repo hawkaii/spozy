@@ -53,6 +53,15 @@ export const settingsSchema = z.object({
     .record(z.string(), keyList)
     .default({})
     .describe("Action id -> key or keys. An empty list turns the binding off."),
+  pins: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(80),
+        uri: z.string().regex(/^spotify:playlist:[A-Za-z0-9]+$/, "not a Spotify playlist link"),
+      }),
+    )
+    .default([])
+    .describe("Mixes pinned to Home: paste a Spotify playlist link once, then play it from Home."),
 })
 
 export const schemaFile = join(import.meta.dir, "../../schemas/config.schema.json")

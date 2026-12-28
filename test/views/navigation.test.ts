@@ -138,7 +138,8 @@ test("the queue separates queued songs from what comes next", async () => {
       ])
     },
   })
-  const rows = m.lines()
+  // Only the queue pane: Home shows songs of its own.
+  const rows = m.lines().map((line) => line.split("│").at(-2) ?? "")
   const at = (text: string) => rows.findIndex((r) => r.includes(text))
   expect(at("Queued")).toBeGreaterThan(-1)
   expect(at("Queued")).toBeLessThan(at("Song 50"))

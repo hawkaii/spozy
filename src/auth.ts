@@ -23,6 +23,9 @@ export const SCOPES = [
   "playlist-modify-public",
   "user-read-playback-state",
   "user-modify-playback-state",
+  // Home sections: recently played, and top songs and artists.
+  "user-read-recently-played",
+  "user-top-read",
 ]
 
 export const REDIRECT_URI = "http://127.0.0.1:8989/login"
@@ -38,10 +41,19 @@ export type StoredToken = {
   scope?: string
 }
 
+/** Scopes only the Home sections need: recently played, and top songs and artists. */
+export const HOME_SCOPES = ["user-read-recently-played", "user-top-read"] as const
+
 /** Required scopes the token lacks. All of them when there is no token or no record. */
 export function missingScopes(token: StoredToken | undefined = loadToken()): string[] {
   const granted = new Set(token?.scope?.split(" "))
   return SCOPES.filter((scope) => !granted.has(scope))
+}
+
+/** True when the saved login cannot read what the Home sections need. */
+export function homeScopesMissing(token: StoredToken | undefined = loadToken()): boolean {
+  const granted = new Set(token?.scope?.split(" "))
+  return HOME_SCOPES.some((scope) => !granted.has(scope))
 }
 
 export function configDir(): string {

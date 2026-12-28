@@ -15,6 +15,8 @@ const ALBUM_TRACKS_LIMIT = 50
 const ARTIST_ALBUMS_LIMIT = 10
 const ARTIST_ALBUMS_MAX_PAGES = 5
 const ADD_BATCH = 100
+const RECENT_LIMIT = 50
+const TOP_LIMIT = 5
 /** The reference documents no maximum for `uris` on /me/player/play, so stay conservative. */
 const PLAY_URIS_LIMIT = 100
 
@@ -88,6 +90,7 @@ type RawPlaylist = Named & {
   images?: Image[] | null
 }
 type RawDevice = { id?: string | null; name?: string; is_restricted?: boolean }
+type RecentItem = { track?: RawItem | null; played_at?: string }
 type Paging<T> = { items?: (T | null)[]; next?: string | null; total?: number }
 type SearchResponse = {
   best_match?: { items?: ((RawItem & RawPlaylist) | null)[] }
@@ -510,6 +513,28 @@ export function createSpotifyApi(opts: SpotifyApiOptions = {}): SpotifyApi {
         query: { device_id: device },
         body: { uris: trackUris.slice(start, start + PLAY_URIS_LIMIT) },
       })
+    },
+
+    async recentlyPlayed() {
+      const data = await getJson<Paging<RecentItem>>("/me/player/recently-played", {
+        query: { limit: String(RECENT_LIMIT) },
+      })
+      // newest first; repeats are left in, the caller decides whether to drop them
+      return compact(data.items, (entry) => trackMedia(entry.track))
+    },
+
+    async topTracks() {
+      const data = await getJson<Paging<RawItem>>("/me/top/tracks", {
+        query: { time_range: "short_term", limit: String(TOP_LIMIT) },
+      })
+      return compact(data.items, trackMedia)
+    },
+
+    async topArtists() {
+      const data = await getJson<Paging<RawItem>>("/me/top/artists", {
+        query: { time_range: "short_term", limit: String(TOP_LIMIT) },
+      })
+      return compact(data.items, artistMedia)
     },
   }
 }

@@ -64,6 +64,7 @@ export interface Popups {
   /** What can be done with this one; `play` plays it where it is listed. */
   options(media: Media, play?: () => void): void
   help(): void
+  pinMix(): void
   palette(): void
   settings(): void
   themes(): void

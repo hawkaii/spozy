@@ -18,6 +18,8 @@ export type DemoDeps = {
   settings: SettingsStore
   getLyrics(media: Media, signal?: AbortSignal): Promise<Lyrics | undefined>
   cacheCover(url: string | undefined): Promise<string | undefined>
+  /** The fake API answers the Home sections, so the demo is always logged in with them. */
+  homeScopesMissing?: () => boolean
   mini?: boolean
   onQuit?: () => void
 }
@@ -114,6 +116,8 @@ export async function runDemo(args: string[], app?: RunApp): Promise<void> {
   await run({
     ...demo.deps,
     mini: demo.flags.mini,
+    // The fake API answers the Home sections, so take the demo as logged in with them.
+    homeScopesMissing: () => false,
     onQuit() {
       demo.stop()
       process.exit(0)

@@ -13,6 +13,7 @@ import { keyName } from "../actions/keys"
 import { createActions } from "../actions/registry"
 import { getLyrics as fetchLyrics } from "../api/lyrics"
 import { createSpotifyApi } from "../api/spotify"
+import { homeScopesMissing as tokenMissingHomeScopes } from "../auth"
 import { createSettings } from "../config/settings"
 import { resolveTheme } from "../config/theme"
 import type { Env } from "../config/paths"
@@ -39,6 +40,8 @@ export type AppDeps = {
   getLyrics?: (media: Media, signal?: AbortSignal) => Promise<Lyrics | undefined>
   cacheCover?: (url: string | undefined) => Promise<string | undefined>
   createPopups?: CreatePopups
+  /** True when the saved login lacks the Home sections' permissions. */
+  homeScopesMissing?: () => boolean
   env?: Env
   /** Runs after the terminal is restored. Exits the process unless the terminal was injected. */
   onQuit?: () => void
@@ -63,7 +66,10 @@ export async function createApp(deps: AppDeps = {}) {
   keepPicturesInPlace(renderer)
 
   const motion = createMotion(settings.current, { env: deps.env })
-  const model = createModel(player, api)
+  const model = createModel(player, api, {
+    settings: settings.current,
+    scopesMissing: deps.homeScopesMissing ?? (() => tokenMissingHomeScopes()),
+  })
   let popups: Popups | undefined
   let quit = () => {}
   let finished!: () => void
@@ -246,6 +252,11 @@ export async function createApp(deps: AppDeps = {}) {
         void model.library.reload()
       })
     }),
+    effect(() => {
+      // Pins live in settings: change one and Home is redrawn without asking Spotify.
+      settings.current().pins
+      untrack(() => model.homeSettingsChanged())
+    }),
   ]
 
   let theming: ReturnType<typeof createTheming> | undefined
@@ -281,6 +292,7 @@ export async function createApp(deps: AppDeps = {}) {
   root.focus()
   player.start()
   void model.library.load()
+  if (!mini) void model.refreshHome()
 
   return { ctx, model, popups, root, done, quit }
 }

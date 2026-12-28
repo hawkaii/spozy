@@ -78,13 +78,19 @@ export async function mount(opts: Options = {}) {
     playInContext: async () => {},
     playContext: async () => {},
     playTracks: async () => {},
+    recentlyPlayed: async () => [],
+    topTracks: async () => [],
+    topArtists: async () => [],
     ...opts.api,
   }
 
   let popups!: ReturnType<typeof createPopups>
   const ctx: AppContext = {
     renderer,
-    player: {} as AppContext["player"],
+    player: {
+      play: (uri?: string) => void log.push(`player play ${uri ?? ""}`),
+      state: { track: signal<Media | undefined>(undefined).get, status: signal("idle").get },
+    } as unknown as AppContext["player"],
     api,
     settings,
     actions,

@@ -123,6 +123,19 @@ export function createFakeApi(library: Library, soloist: FakeSoloist, opts: Fake
       const tracks = library.albums.filter((a) => a.media.artistUri === contextUri).flatMap((a) => a.tracks)
       if (!soloist.playback.playList(contextUri, tracks, tracks[0]?.uri)) throw new ApiError("not-found", "nothing to play")
     },
+    async recentlyPlayed() {
+      await call()
+      const all = library.recentlyPlayed()
+      return all
+    },
+    async topTracks() {
+      await call()
+      return library.topTracks()
+    },
+    async topArtists() {
+      await call()
+      return library.topArtists()
+    },
     async playTracks({ trackUris, startUri, deviceName }) {
       await call()
       checkDevice()

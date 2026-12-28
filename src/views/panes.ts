@@ -99,7 +99,8 @@ function greeting(hour: number): string {
 
 function home(ctx: PaneContext, size: Size): string[] {
   const { style } = ctx
-  const state = ctx.model.player.state
+  const { model } = ctx
+  const state = model.player.state
   const status = connectionStatus(state.connection(), state.loggedIn(), state.deviceName())
   const top = [style.bold(truncate(greeting(new Date().getHours()), size.width))]
   if (status) {
@@ -110,12 +111,19 @@ function home(ctx: PaneContext, size: Size): string[] {
   top.push("")
   const hint = truncate("/ search   enter open   space menu   ? help", size.width)
   const height = Math.max(1, size.height - top.length - 2)
-  // The library owns the loading of these rows; home only shows them.
-  const { library } = ctx.model
-  const body = listBody(ctx, Object.assign(ctx.model.home, { loading: library.loading, error: library.error }), { width: size.width, height }, "main", [
-    "No playlists yet",
-    "Press A on a song to make one",
-  ])
+  const list = model.home
+  const needsLogin = model.homeNeedsLogin()
+  let body: string[]
+  if (list.error) body = failed(ctx, { width: size.width, height }, list.error)
+  else if (!list.items.length && (model.homeLoading() || !list.loaded)) body = loading(ctx, { width: size.width, height })
+  else if (!list.items.length) {
+    body = needsLogin
+      ? wrap("Run spozy login to see what you have been playing", size.width).map((l) => style.muted(l))
+      : notice(ctx, { width: size.width, height }, "Nothing here yet", "Play songs in Spotify and they show up here")
+  } else {
+    const rows = songs(ctx, list, { width: size.width, height: needsLogin ? Math.max(1, height - 2) : height }, "main")
+    body = needsLogin ? [...rows, "", ...wrap("Run spozy login to see what you have been playing", size.width).map((l) => style.muted(l))] : rows
+  }
   const filler = Array<string>(Math.max(0, size.height - top.length - body.length - 1)).fill("")
   return [...top, ...body, ...filler, style.muted(hint)]
 }

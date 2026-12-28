@@ -5,6 +5,7 @@ import { createHost, type PopupOptions } from "./host"
 import { mountLeader } from "./leader"
 import { openOptions } from "./options"
 import { openPalette } from "./palette"
+import { openPinMix } from "./pin-mix"
 import { createPlaylistPicker } from "./playlist-picker"
 import { openSearch } from "./search"
 import { openSettings } from "./settings"
@@ -23,6 +24,7 @@ export function createPopups(ctx: AppContext, opts: PopupOptions = {}): Popups {
     playlistPicker,
     options: (media, play) => openOptions(host, media, play),
     help: () => openHelp(host),
+    pinMix: () => openPinMix(host),
     palette: () => openPalette(host),
     settings: () => openSettings(host),
     themes: () => openThemes(host),
