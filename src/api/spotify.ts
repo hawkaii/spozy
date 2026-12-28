@@ -478,7 +478,7 @@ export function createSpotifyApi(opts: SpotifyApiOptions = {}): SpotifyApi {
       }
     },
 
-    async playInContext({ contextUri, trackUri, deviceName }) {
+    async playInContext({ contextUri, trackUri, deviceName, positionMs }) {
       // only albums and playlists accept a starting track; Liked Songs has no documented context
       if (!/^spotify:(user:[^:]+:)?(album|playlist):[A-Za-z0-9]+$/.test(contextUri)) {
         throw new ApiError("other", `Spotify cannot start at a song inside ${contextUri}`)
@@ -487,7 +487,11 @@ export function createSpotifyApi(opts: SpotifyApiOptions = {}): SpotifyApi {
       await request("/me/player/play", {
         method: "PUT",
         query: { device_id: device },
-        body: { context_uri: contextUri, offset: { uri: trackUri } },
+        body: {
+          context_uri: contextUri,
+          offset: { uri: trackUri },
+          ...(positionMs !== undefined ? { position_ms: Math.max(0, Math.round(positionMs)) } : {}),
+        },
       })
     },
 
@@ -499,7 +503,7 @@ export function createSpotifyApi(opts: SpotifyApiOptions = {}): SpotifyApi {
       await request("/me/player/play", { method: "PUT", query: { device_id: device }, body: { context_uri: contextUri } })
     },
 
-    async playTracks({ trackUris, startUri, deviceName }) {
+    async playTracks({ trackUris, startUri, deviceName, positionMs }) {
       if (!trackUris.length) throw new ApiError("other", "there are no songs to play")
       if (trackUris.some((uri) => uri.startsWith("spotify:local:"))) {
         throw new ApiError("other", "local files cannot be played from here")
@@ -511,7 +515,10 @@ export function createSpotifyApi(opts: SpotifyApiOptions = {}): SpotifyApi {
       await request("/me/player/play", {
         method: "PUT",
         query: { device_id: device },
-        body: { uris: trackUris.slice(start, start + PLAY_URIS_LIMIT) },
+        body: {
+          uris: trackUris.slice(start, start + PLAY_URIS_LIMIT),
+          ...(positionMs !== undefined ? { position_ms: Math.max(0, Math.round(positionMs)) } : {}),
+        },
       })
     },
 

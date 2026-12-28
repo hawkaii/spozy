@@ -36,7 +36,14 @@ export type Media = {
   editable?: boolean
   /** A mix pinned to Home: plays straight from its link, since Spotify lists no songs. */
   pinned?: boolean
+  /** A Continue playing row: resumes this song at this position in ms. */
+  resumeMs?: number
+  /** Continue playing's song: the playlist or album to resume it inside. */
+  resumeIn?: Media
 }
+
+/** Where playback was left: a song, its position, and the playlist or album it came from. */
+export type Resume = { track: Media; positionMs: number; context?: Media }
 
 export type QueueEntry = {
   uid: string
@@ -118,12 +125,12 @@ export interface SpotifyApi {
   artist(uri: string): Promise<{ media: Media; songs: Media[]; albums: Media[] }>
   createPlaylist(name: string): Promise<Media>
   addToPlaylist(playlistUri: string, trackUris: string[]): Promise<void>
-  /** Play a track inside its album or playlist, on the named Connect device. */
-  playInContext(opts: { contextUri: string; trackUri: string; deviceName: string }): Promise<void>
+  /** Play a track inside its album or playlist, on the named Connect device; resumes at `positionMs`. */
+  playInContext(opts: { contextUri: string; trackUri: string; deviceName: string; positionMs?: number }): Promise<void>
   /** Play a whole artist, album or playlist from the start. */
   playContext(opts: { contextUri: string; deviceName: string }): Promise<void>
-  /** Play a plain list of songs, for Liked Songs and marked songs, starting at `startUri`. */
-  playTracks(opts: { trackUris: string[]; startUri?: string; deviceName: string }): Promise<void>
+  /** Play a plain list of songs, for Liked Songs and marked songs, starting at `startUri` (and `positionMs`). */
+  playTracks(opts: { trackUris: string[]; startUri?: string; deviceName: string; positionMs?: number }): Promise<void>
   /** Recently played songs, newest first; the same song may appear more than once. */
   recentlyPlayed(): Promise<Media[]>
   /** Top songs over about the last four weeks. */

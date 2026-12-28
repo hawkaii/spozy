@@ -24,6 +24,8 @@ import { createMotion } from "../motion/motion"
 import type { AppContext, CreatePopups, Popups, ToastKind } from "./context"
 import { createHandlers } from "./handlers"
 import { createMediaActions } from "./media"
+import { createHistory } from "../core/history"
+import { stateDir } from "../config/paths"
 import { createModel } from "./model"
 import { createNowPlaying } from "./nowplaying"
 import { problem } from "./problems"
@@ -42,6 +44,8 @@ export type AppDeps = {
   createPopups?: CreatePopups
   /** True when the saved login lacks the Home sections' permissions. */
   homeScopesMissing?: () => boolean
+  /** Replaces the state folder; tests and the demo keep their own. */
+  history?: ReturnType<typeof createHistory>
   env?: Env
   /** Runs after the terminal is restored. Exits the process unless the terminal was injected. */
   onQuit?: () => void
@@ -66,9 +70,11 @@ export async function createApp(deps: AppDeps = {}) {
   keepPicturesInPlace(renderer)
 
   const motion = createMotion(settings.current, { env: deps.env })
+  const history = deps.history ?? createHistory(stateDir(deps.env))
   const model = createModel(player, api, {
     settings: settings.current,
     scopesMissing: deps.homeScopesMissing ?? (() => tokenMissingHomeScopes()),
+    history,
   })
   let popups: Popups | undefined
   let quit = () => {}
@@ -211,6 +217,11 @@ export async function createApp(deps: AppDeps = {}) {
     // Mini shows no lists, so keys must not act on rows nobody can see.
     if (actions.handle(name, mini ? ["global"] : ["global", "list", "song"])) return key.stop()
     if (name !== "esc") return
+    // Home: esc closes the open section before anything else.
+    if (pane() === "main" && model.page().view.type === "home" && model.home.close()) {
+      model.changed()
+      return key.stop()
+    }
     const list = model.listFor(pane())
     if (list.marks.size) list.marks.clear()
     else if (model.zen.get()) model.zen.set(false)
@@ -257,6 +268,20 @@ export async function createApp(deps: AppDeps = {}) {
       settings.current().pins
       untrack(() => model.homeSettingsChanged())
     }),
+    effect(() => {
+      const context = player.state.context()
+      untrack(() => model.recordContext(context))
+    }),
+    effect(() => {
+      // The song and its playlist are saved whenever either changes.
+      player.state.track()
+      player.state.context()
+      untrack(() => model.recordResume())
+    }),
+    effect(() => {
+      // Pausing, stopping and leaving all land here too.
+      if (player.state.status() !== "playing") untrack(() => model.recordResume())
+    }),
   ]
 
   let theming: ReturnType<typeof createTheming> | undefined
@@ -270,6 +295,7 @@ export async function createApp(deps: AppDeps = {}) {
     stopSpinner()
     stopShimmer()
     now.stop()
+    model.recordResume()
     screen.stop()
     // Only disconnects: Soloist keeps playing.
     player.stop()
