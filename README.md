@@ -132,3 +132,5 @@ To release, raise `version` in `package.json` in a pull request. When it is merg
 GitHub runs the tests, builds each platform and publishes the release.
 
 Built with [`@zaly/tui`](https://github.com/folke/zaly/tree/main/packages/tui). Not made by or connected to Spotify.
+
+[MIT licence](LICENSE). Soloist is Spotify's own software, under their terms.
