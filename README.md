@@ -2,7 +2,7 @@
 
 <img src="docs/media/logo.svg" width="300" alt="spozy, with a sleepy cat in headphones for the o" />
 
-A full-screen, keyboard-first Spotify player for your terminal.
+A fast, vim-friendly Spotify player for your terminal, powered by Spotify Soloist.
 
 ![spozy playing a song: the space menu, synced lyrics, song options, search and live theme switching](docs/media/demo.webp)
 
