@@ -65,6 +65,7 @@ writeFileSync(
   `Bun is MIT licensed; see https://bun.com/docs/project/licensing\n\n${licences(join(lib, "node_modules"))}`,
 )
 cpSync(join(root, "README.md"), join(out, "README.md"))
+cpSync(join(root, "LICENSE"), join(out, "LICENSE"))
 
 await $`tar -czf ${`${name}.tar.gz`} ${name}`.cwd(join(root, "dist"))
 console.log(join("dist", `${name}.tar.gz`))
