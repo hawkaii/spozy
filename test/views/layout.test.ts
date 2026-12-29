@@ -96,7 +96,8 @@ describe("on screen", () => {
       settings: { look: { border: "none", artSize: "large" }, layout: { density: "roomy" } },
       before: playing,
     })
-    expect(m.text()).not.toContain("╭")
+    // "╭" alone is also the cat's headphones in the logo
+    expect(m.text()).not.toContain("╭─")
     expect(m.text()).toContain("Library")
     expect(m.text()).toContain("夜に駆ける")
     expect(m.widest()).toBeLessThanOrEqual(110)

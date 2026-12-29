@@ -2,6 +2,7 @@
 import type { StyleBuilder } from "./style"
 import type { Lyrics, Media, PaneName, Settings } from "../contracts"
 import type { IconName } from "./context"
+import { CAT, LOGO, WIDTH } from "../logo"
 import { frame, innerSize } from "./chrome"
 import { DETAIL_ROWS, type Layout } from "./layout"
 import { GLIMPSE_ROWS, type SectionList } from "./home"
@@ -98,6 +99,21 @@ function greeting(hour: number): string {
   return hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening"
 }
 
+/** Fill Home's empty rows, with a quiet logo in the corner when there is plenty of room. */
+function quietLogo({ style, settings }: PaneContext, size: Size): string[] {
+  const rows = Array<string>(Math.max(0, size.height)).fill("")
+  // three rows of air above it, so it never crowds the list
+  if (settings.look.icons === "ascii" || size.height < LOGO.length + 4 || size.width < WIDTH + 12) return rows
+  const indent = " ".repeat(size.width - WIDTH - 1)
+  // solid blocks look heavier than text: "muted" alone would be too loud
+  const quiet = style.comment.dim
+  const art = LOGO.map((text) => {
+    const cat = text.slice(CAT.from, CAT.to + 1)
+    return indent + quiet(text.slice(0, CAT.from)) + (text === LOGO[0] ? quiet(cat) : style.primary(cat)) + quiet(text.slice(CAT.to + 1))
+  })
+  return [...rows.slice(0, -LOGO.length - 1), ...art, ""]
+}
+
 function home(ctx: PaneContext, size: Size): string[] {
   const { style } = ctx
   const { model } = ctx
@@ -125,7 +141,7 @@ function home(ctx: PaneContext, size: Size): string[] {
     const rows = homeRows(ctx, list, { width: size.width, height: needsLogin ? Math.max(1, height - 2) : height })
     body = needsLogin ? [...rows, "", ...wrap("Run spozy login to see what you have been playing", size.width).map((l) => style.muted(l))] : rows
   }
-  const filler = Array<string>(Math.max(0, size.height - top.length - body.length - 1)).fill("")
+  const filler = quietLogo(ctx, { width: size.width, height: size.height - top.length - body.length - 1 })
   return [...top, ...body, ...filler, style.muted(hint)]
 }
 
