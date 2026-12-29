@@ -1,5 +1,6 @@
 /** Command line. */
 import { runApp } from "./app"
+import { logoHeader } from "./logo"
 
 const HELP = `spozy — a terminal music player for Spotify Soloist
 
@@ -18,7 +19,7 @@ Usage: spozy [command] [options]
 // `bun run src/app.ts` lands here too, so read every argument after the script.
 const args = process.argv.slice(2)
 
-if (args.includes("--help") || args.includes("-h")) console.log(HELP)
+if (args.includes("--help") || args.includes("-h")) console.log(logoHeader() + HELP)
 else if (args.includes("--version") || args.includes("-v")) {
   const { version } = (await import("../package.json")) as { version?: string }
   console.log(`spozy ${version ?? "0.0.0"}`)

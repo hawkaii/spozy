@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="156" viewBox="0 0 384 156" role="img" aria-label="spozy">
+<rect width="384" height="156" rx="14" fill="#1a1426"/>
+<g fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path transform="translate(222 22)" d="M2 10H10L2 20H10" stroke="rgb(154,143,176)"/>
+<path transform="translate(246 22)" d="M2 10H10L2 20H10" stroke="rgb(154,143,176)"/>
+<rect x="30" y="61" width="12" height="13" fill="rgb(255,95,210)" shape-rendering="crispEdges"/>
+<rect x="42" y="48" width="12" height="13" fill="rgb(251,95,211)" shape-rendering="crispEdges"/>
+<rect x="54" y="48" width="12" height="13" fill="rgb(246,95,213)" shape-rendering="crispEdges"/>
+<rect x="66" y="48" width="12" height="13" fill="rgb(242,95,214)" shape-rendering="crispEdges"/>
+<rect x="90" y="48" width="12" height="26" fill="rgb(233,94,217)" shape-rendering="crispEdges"/>
+<rect x="102" y="48" width="12" height="13" fill="rgb(228,94,218)" shape-rendering="crispEdges"/>
+<rect x="114" y="48" width="12" height="13" fill="rgb(224,94,220)" shape-rendering="crispEdges"/>
+<rect x="126" y="61" width="12" height="13" fill="rgb(219,94,221)" shape-rendering="crispEdges"/>
+<path transform="translate(150 48)" d="M6 26V20Q6 13 12 13" stroke="rgb(255,79,163)"/>
+<path transform="translate(162 48)" d="M1 24L11 2" stroke="rgb(255,200,154)"/>
+<path transform="translate(174 48)" d="M1 2L11 24" stroke="rgb(255,200,154)"/>
+<path transform="translate(186 48)" d="M0 24H12" stroke="rgb(255,200,154)"/>
+<path transform="translate(198 48)" d="M1 24L11 2" stroke="rgb(255,200,154)"/>
+<path transform="translate(210 48)" d="M1 2L11 24" stroke="rgb(255,200,154)"/>
+<path transform="translate(222 48)" d="M0 13Q6 13 6 20V26" stroke="rgb(255,79,163)"/>
+<rect x="246" y="48" width="12" height="13" fill="rgb(175,93,235)" shape-rendering="crispEdges"/>
+<rect x="258" y="48" width="12" height="13" fill="rgb(170,93,236)" shape-rendering="crispEdges"/>
+<rect x="270" y="48" width="12" height="13" fill="rgb(166,93,238)" shape-rendering="crispEdges"/>
+<rect x="282" y="48" width="12" height="26" fill="rgb(161,93,239)" shape-rendering="crispEdges"/>
+<rect x="306" y="48" width="12" height="26" fill="rgb(152,92,242)" shape-rendering="crispEdges"/>
+<rect x="342" y="48" width="12" height="26" fill="rgb(139,92,246)" shape-rendering="crispEdges"/>
+<rect x="30" y="74" width="12" height="13" fill="rgb(255,95,210)" shape-rendering="crispEdges"/>
+<rect x="42" y="74" width="12" height="13" fill="rgb(251,95,211)" shape-rendering="crispEdges"/>
+<rect x="54" y="74" width="12" height="13" fill="rgb(246,95,213)" shape-rendering="crispEdges"/>
+<rect x="66" y="87" width="12" height="13" fill="rgb(242,95,214)" shape-rendering="crispEdges"/>
+<rect x="90" y="74" width="12" height="26" fill="rgb(233,94,217)" shape-rendering="crispEdges"/>
+<rect x="102" y="74" width="12" height="13" fill="rgb(228,94,218)" shape-rendering="crispEdges"/>
+<rect x="114" y="74" width="12" height="13" fill="rgb(224,94,220)" shape-rendering="crispEdges"/>
+<rect x="150" y="74" width="12" height="26" fill="rgb(255,79,163)" shape-rendering="crispEdges"/>
+<path transform="translate(162 74)" d="M2 13H10" stroke="rgb(255,200,154)"/>
+<path transform="translate(186 74)" d="M3 10Q0 18 3.5 18Q6 18 6 13Q6 18 8.5 18Q12 18 9 10" stroke="rgb(255,200,154)"/>
+<path transform="translate(210 74)" d="M2 13H10" stroke="rgb(255,200,154)"/>
+<rect x="222" y="74" width="12" height="26" fill="rgb(255,79,163)" shape-rendering="crispEdges"/>
+<rect x="246" y="87" width="12" height="13" fill="rgb(175,93,235)" shape-rendering="crispEdges"/>
+<rect x="258" y="74" width="12" height="13" fill="rgb(170,93,236)" shape-rendering="crispEdges"/>
+<rect x="270" y="74" width="12" height="13" fill="rgb(166,93,238)" shape-rendering="crispEdges"/>
+<rect x="306" y="74" width="12" height="13" fill="rgb(152,92,242)" shape-rendering="crispEdges"/>
+<rect x="318" y="74" width="12" height="13" fill="rgb(148,92,243)" shape-rendering="crispEdges"/>
+<rect x="330" y="74" width="12" height="13" fill="rgb(143,92,245)" shape-rendering="crispEdges"/>
+<rect x="342" y="74" width="12" height="26" fill="rgb(139,92,246)" shape-rendering="crispEdges"/>
+<rect x="30" y="100" width="12" height="13" fill="rgb(255,95,210)" shape-rendering="crispEdges"/>
+<rect x="42" y="100" width="12" height="13" fill="rgb(251,95,211)" shape-rendering="crispEdges"/>
+<rect x="54" y="100" width="12" height="13" fill="rgb(246,95,213)" shape-rendering="crispEdges"/>
+<rect x="90" y="100" width="12" height="13" fill="rgb(233,94,217)" shape-rendering="crispEdges"/>
+<path transform="translate(162 100)" d="M6 0V6Q6 13 12 13" stroke="rgb(255,200,154)"/>
+<path transform="translate(174 100)" d="M0 13H12" stroke="rgb(255,200,154)"/>
+<path transform="translate(186 100)" d="M0 13H12" stroke="rgb(255,200,154)"/>
+<path transform="translate(198 100)" d="M0 13H12" stroke="rgb(255,200,154)"/>
+<path transform="translate(210 100)" d="M0 13Q6 13 6 6V0" stroke="rgb(255,200,154)"/>
+<rect x="246" y="100" width="12" height="13" fill="rgb(175,93,235)" shape-rendering="crispEdges"/>
+<rect x="258" y="100" width="12" height="13" fill="rgb(170,93,236)" shape-rendering="crispEdges"/>
+<rect x="270" y="100" width="12" height="13" fill="rgb(166,93,238)" shape-rendering="crispEdges"/>
+<rect x="282" y="100" width="12" height="13" fill="rgb(161,93,239)" shape-rendering="crispEdges"/>
+<rect x="306" y="100" width="12" height="13" fill="rgb(152,92,242)" shape-rendering="crispEdges"/>
+<rect x="318" y="100" width="12" height="13" fill="rgb(148,92,243)" shape-rendering="crispEdges"/>
+<rect x="330" y="100" width="12" height="13" fill="rgb(143,92,245)" shape-rendering="crispEdges"/>
+</g>
+</svg>

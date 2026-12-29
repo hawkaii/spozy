@@ -1,5 +1,7 @@
 # spozy
 
+<img src="docs/media/logo.svg" width="300" alt="spozy, with a sleepy cat in headphones for the o" />
+
 A full-screen, keyboard-first Spotify player for your terminal.
 
 ![spozy playing a song: the space menu, synced lyrics, song options, search and live theme switching](docs/media/demo.webp)
