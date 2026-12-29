@@ -46,7 +46,7 @@ You only do this once.
 
 ## Updating
 
-- **spozy:** run the install line again. Add `SPOZY_VERSION=v0.2.0` before `sh` for a specific version.
+- **spozy:** run `spozy update` (from 0.3.0 on), or the install line again. Add `SPOZY_VERSION=v0.3.0` before `sh` for a specific version.
 - **Soloist:** each build stops working 90 days after its build date. Run `spozy update-soloist`, stop the old one (below) and start spozy again.
 
 ## Stopping the music

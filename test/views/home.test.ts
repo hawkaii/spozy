@@ -437,3 +437,16 @@ test("settings with a bad pin fall back and leave the rest", async () => {
   expect(s.issues().map((i) => i.path)).toContain("pins")
 })
 
+
+test("rows of an open section stay inside the pane", async () => {
+  const m = await mount({ data: { recentlyPlayed: recent, playlists: [playlist(1)] } })
+  await m.press("G", "enter")
+  const lines = m.lines()
+  const { end } = homeColumns(lines)
+  const bottom = lines.findIndex((line) => line.includes("╰"))
+  const inside = lines.slice(1, bottom)
+  expect(inside.some((line) => line.includes("▾"))).toBe(true)
+  for (const line of inside) expect(line[end - 1]).toMatch(/[│╮╯]/)
+  expect(m.widest()).toBeLessThanOrEqual(160)
+  m.stop()
+})

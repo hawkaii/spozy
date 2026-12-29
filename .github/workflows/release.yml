@@ -1,20 +1,34 @@
-# Push a tag such as v0.2.0, matching package.json, to publish a release.
+# Publish a release when a merge to main changes the version in package.json.
 name: Release
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 permissions:
   contents: read
+concurrency: release
 jobs:
   version:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      new: ${{ steps.check.outputs.new }}
     steps:
       - uses: actions/checkout@v7
-      - name: The tag must match package.json
-        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)"
+      - name: Is this version already released?
+        id: check
+        run: |
+          tag=v$(jq -r .version package.json)
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          if grep -qxF "$tag" <<< "$tags"; then new=false; else new=true; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+          echo "$tag new: $new"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   test:
     needs: version
+    if: needs.version.outputs.new == 'true'
     uses: ./.github/workflows/ci.yml
 
   build:
@@ -40,7 +54,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -51,6 +65,7 @@ jobs:
           merge-multiple: true
       - run: sha256sum spozy-*.tar.gz > SHA256SUMS
         working-directory: dist
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "spozy $GITHUB_REF_NAME" --generate-notes
+      - run: gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "spozy $TAG" --generate-notes
         env:
+          TAG: ${{ needs.version.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
