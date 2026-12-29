@@ -13,8 +13,8 @@ const HEADPHONES: Rgb = [255, 79, 163]
 const FUR: Rgb = [255, 200, 154]
 const SLEEP: Rgb = [154, 143, 176]
 /** Columns the cat covers. */
-const CAT = { from: 10, to: 16 }
-const WIDTH = Math.max(...LOGO.map((row) => row.length))
+export const CAT = { from: 10, to: 16 }
+export const WIDTH = Math.max(...LOGO.map((row) => row.length))
 
 /** Letters fade from pink to purple; the cat keeps its own colours. */
 export function logoColour(row: number, column: number): Rgb {
