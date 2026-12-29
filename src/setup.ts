@@ -5,6 +5,7 @@ import { createInterface } from "node:readline"
 import { Writable } from "node:stream"
 import { clientId, configDir, login, missingScopes, REDIRECT_URI } from "./auth"
 import { downloadBuild, findNewestBuild, type BuildStatus } from "./core/updater"
+import { logoHeader } from "./logo"
 import { soloistKey } from "./start-soloist"
 
 /** A Soloist this close to expiring is replaced during setup. */
@@ -75,7 +76,7 @@ export async function updateSoloist(): Promise<void> {
 
 export async function setup(): Promise<void> {
   if (!process.stdin.isTTY) throw new Error("spozy setup asks questions, so run it in a terminal.")
-  console.log("Setting up spozy. You need Spotify Premium.\n")
+  console.log(logoHeader() + "Setting up spozy. You need Spotify Premium.\n")
 
   console.log("1. Soloist, Spotify's player")
   const build = await findNewestBuild()
