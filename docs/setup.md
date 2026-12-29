@@ -28,6 +28,7 @@ export PATH="$HOME/.local/bin:$PATH"
 ## 2. Run `spozy setup`
 
 It skips whatever is already done, so you can run it again at any time.
+For the Spotify dashboard, log in with your normal Premium account and accept the developer terms if asked. There is no separate account to create.
 
 1. **Soloist.** Downloaded straight from Spotify.
 2. **Soloist API key.** Open the [Spotify dashboard](https://developer.spotify.com/dashboard), choose *Spotify Soloist API Key*, generate a key and paste it. The key is personal: never share it.

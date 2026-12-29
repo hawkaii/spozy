@@ -39,18 +39,21 @@ spozy setup
 It downloads Soloist from Spotify, then asks for two things from your Spotify developer dashboard.
 You are not building anything: this is how Spotify lets you use your own player.
 
-1. **Get a Soloist API key.** Open the [Soloist page](https://developer.spotify.com/dashboard/soloist) of the dashboard,
+1. **Open the developer dashboard.** Log in at [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard)
+   with your normal Spotify Premium account, and accept the developer terms if asked.
+   There is no separate account to create and nothing extra to pay.
+2. **Get a Soloist API key.** Open the [Soloist page](https://developer.spotify.com/dashboard/soloist) of the dashboard,
    generate a key and paste it into the terminal. It stays hidden as you paste. Keep it private.
-2. **Get a Client ID.** On the [dashboard](https://developer.spotify.com/dashboard), choose **Create app**.
+3. **Get a Client ID.** Back on the dashboard, choose **Create app**.
    Any name and description will do. Tick **Web API**, and add exactly this redirect URI:
 
    ```
    http://127.0.0.1:8989/login
    ```
 
-   Save, then copy the app's **Client ID** into the terminal. You do not need the client secret.
-3. **Log in.** Your browser opens. Accept, then return to the terminal.
-4. **Connect the player.** Start `spozy` and leave it open. In the Spotify app on the same network, logged in to the
+   Accept the terms and save, then copy the app's **Client ID** into the terminal. You do not need the client secret.
+4. **Log in.** Your browser opens. Accept, then return to the terminal.
+5. **Connect the player.** Start `spozy` and leave it open. In the Spotify app on the same network, logged in to the
    same account, play a song, open the device list and pick **spozy**.
 
 That's it: the music now plays through spozy. Press `/` to search, `space` for the menu and `?` for every key.
