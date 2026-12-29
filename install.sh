@@ -44,9 +44,19 @@ main() {
 
   mkdir -p "$data" "$bin"
   if [ -e "$bin/spozy" ] && [ ! -h "$bin/spozy" ]; then fail "$bin/spozy exists and is not ours. Move it away first."; fi
-  rm -rf "$data/previous"
+  # An earlier update was cut off between the two renames below: put that version back.
+  if [ ! -d "$data/current" ] && [ -d "$data/previous" ]; then mv "$data/previous" "$data/current"; fi
+  # Copying from the temp folder can fail halfway, on a full disk for one. Do it before touching what works.
+  rm -rf "$data/previous" "$data/new"
+  if ! mv "$temp/$name" "$data/new"; then
+    rm -rf "$data/new"
+    fail "could not copy the new version to $data. Is the disk full?"
+  fi
   [ ! -d "$data/current" ] || mv "$data/current" "$data/previous"
-  mv "$temp/$name" "$data/current"
+  if ! mv "$data/new" "$data/current"; then
+    [ ! -d "$data/previous" ] || mv "$data/previous" "$data/current"
+    fail "could not put the new version in place."
+  fi
   rm -rf "$data/previous"
   ln -sf "$data/current/bin/spozy" "$bin/spozy"
 
