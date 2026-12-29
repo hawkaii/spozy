@@ -19,7 +19,7 @@ spozy setup    # once: gets Soloist, saves your keys, logs you in
 spozy          # play
 ```
 
-Run the first line again to update. The [setup guide](docs/setup.md) explains every step and fixes common problems.
+Later, `spozy update` gets the newest version. The [setup guide](docs/setup.md) explains every step and fixes common problems.
 
 Just looking? `spozy --demo` runs with made-up music and needs no account.
 `spozy --mini` shows only the player and leaves your scrollback alone.

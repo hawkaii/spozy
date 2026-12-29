@@ -168,7 +168,7 @@ function homeRows(ctx: PaneContext, list: SectionList, size: Size): string[] {
         ? style.accent(paused ? icons.paused : icons.playing)
         : style.muted(iconFor(media, icons))
     const name = column(media.name, Math.floor((size.width - 5) * 0.6))
-    const room = Math.max(0, size.width - 5 - width(name))
+    const room = Math.max(0, size.width - 6 - width(name))
     const line = `${pointer}  ${pad(icon, 2)}${name} ${style.muted(column(media.subtitle, room))}`
     return row.selected && focused ? style.selection(line) : line
   })

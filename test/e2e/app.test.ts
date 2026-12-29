@@ -222,6 +222,9 @@ describe.concurrent("spozy demo", () => {
     "survives resizing down to 40x12 and back",
     () =>
       withApp(async (app) => {
+        // the queue and the cover arrive after the song: without them "before" is half a screen
+        await app.waitFor((s) => s.includes("Slow Gravity") && /♪ +⏸ Paper Satellites/.test(s))
+        await app.settle()
         const original = app.screen()
         for (const [cols, rows] of [[160, 45], [100, 30], [80, 24], [60, 18], [40, 12], [90, 26], [160, 45]] as const) {
           await app.resize(cols, rows)

@@ -8,6 +8,7 @@ Usage: spozy [command] [options]
 
   setup            get everything ready, step by step
   login            log in to Spotify again
+  update           get the latest spozy
   update-soloist   download the current Soloist
 
   --mini           only the player, in normal scrollback
@@ -24,6 +25,17 @@ else if (args.includes("--version") || args.includes("-v")) {
   const { version } = (await import("../package.json")) as { version?: string }
   console.log(`spozy ${version ?? "0.0.0"}`)
 } else if (args[0] === "login") await import("./login")
+else if (args[0] === "update") {
+  const { version } = (await import("../package.json")) as { version: string }
+  const { update } = await import("./update")
+  try {
+    await update(version)
+    process.exit(0)
+  } catch (error) {
+    console.error(`spozy: ${error instanceof Error ? error.message : error}`)
+    process.exit(1)
+  }
+}
 else if (args[0] === "setup" || args[0] === "update-soloist") {
   const { setup, updateSoloist } = await import("./setup")
   try {
