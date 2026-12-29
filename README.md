@@ -2,6 +2,8 @@
 
 A full-screen, keyboard-first Spotify player for your terminal.
 
+![spozy playing a song: the space menu, synced lyrics, song options, search and live theme switching](docs/media/demo.webp)
+
 It has your library, playlists, search, queue, lyrics, cover art and themes, and plays through
 [Spotify Soloist](https://developer.spotify.com/documentation/soloist), Spotify's own background player.
 
