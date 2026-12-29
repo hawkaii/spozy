@@ -1,4 +1,4 @@
-/** spozy: a fast, vim-friendly Spotify player for your terminal, powered by Spotify Soloist. */
+/** spozy: a blazing fast, vim-friendly Spotify player for your terminal, powered by Spotify Soloist. */
 import { createApp, type App, type AppDeps } from "./views/app"
 
 export type { App, AppDeps }

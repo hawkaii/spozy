@@ -2,7 +2,7 @@
 import { runApp } from "./app"
 import { logoHeader } from "./logo"
 
-const HELP = `A fast, vim-friendly Spotify player for your terminal, powered by Spotify Soloist
+const HELP = `Blazing fast, vim-friendly Spotify player for your terminal, powered by Spotify Soloist
 
 Usage: spozy [command] [options]
 
